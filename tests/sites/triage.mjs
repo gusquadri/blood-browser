@@ -27,7 +27,7 @@ for (const name of process.argv.slice(2)) {
       // Only emit a bounded error class or API name, never query values.
       const api=e.match(/^ReferenceError: ([a-zA-Z_$][a-zA-Z0-9_$]{0,40}) is not defined/);
       const group=api?'missing '+api[1]:e.startsWith('TypeError: Not a function')?'not callable':
-        e.startsWith('TypeError: Value is not iterable')?'not iterable':
+        /^TypeError: .{1,80} is not iterable/.test(e)?'not iterable':
         e.startsWith('<unprintable')?'unprintable':e.match(/^\w{0,30}Error\b/)?.[0]||'other';
       flag(group,id);
     }

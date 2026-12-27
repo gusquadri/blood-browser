@@ -45,19 +45,19 @@ priv fn binary_slow(mut rt: Runtime, op: u32, a: Value, b: Value) -> Value fails
     if op == 12 || op == 13 { return Value.bool(rt.loose_eq(a, b)? == (op == 12)) }
     if op == 14 || op == 15 { return Value.bool(rt.strict_eq(a, b) == (op == 14)) }
     if op == 20 {
-        if !b.is_object() { fail rt.type_error("Right-hand side of in is not an object") }
+        if !b.is_object() { fail rt.type_error("Cannot use 'in' operator to search for '${value_text(mut rt, a)}' in ${value_text(mut rt, b)}") }
         let k = rt.to_key(a)?
         return Value.bool(rt.has(b, k)?)
     }
     if op == 21 {
-        if !b.is_object() { fail rt.type_error("Right-hand side of instanceof is not an object") }
+        if !b.is_object() { fail rt.type_error("Right-hand side of 'instanceof' is not an object") }
         let f = rt.get_method(b, js.sym.AT_HAS_INSTANCE)?
         if rt.class_of(f) == CLASS_NATIVE && quick_number(rt, f) == Q_HAS_INSTANCE { return ordinary_instance(mut rt, b, a)? }
         if !f.is_undefined() {
             let v = rt.call(f, b, [a])?
             return Value.bool(rt.truthy(v))
         }
-        if !rt.is_callable(b) { fail rt.type_error("Not callable") }
+        if !rt.is_callable(b) { fail rt.type_error("Right-hand side of 'instanceof' is not callable") }
         return ordinary_instance(mut rt, b, a)?
     }
     if op > 0 && op < 12 {
@@ -123,7 +123,7 @@ priv fn unary(mut rt: Runtime, op: u32, x: Value) -> Value fails { Throw } {
 
 priv fn big_op(mut rt: Runtime, op: u32, x: Value, y: Value) -> Value fails { Throw } {
     if !x.is_bigint() || !y.is_bigint() {
-        if op < 16 { fail rt.type_error("Cannot mix BigInt and other types") }
+        if op < 16 { fail rt.type_error("Cannot mix BigInt and other types, use explicit conversions") }
         let a = runtime_big(rt, if x.is_bigint() { x } else { y })
         let b = if x.is_bigint() { y } else { x }
         let cmp = if b.is_string() {
@@ -139,7 +139,7 @@ priv fn big_op(mut rt: Runtime, op: u32, x: Value, y: Value) -> Value fails { Th
     let a = runtime_big(rt, x)
     let b = runtime_big(rt, y)
     if op >= 16 { return order_result(op, a.cmp(b)) }
-    if op == 5 && b.is_neg() { fail rt.range_error("Negative exponent") }
+    if op == 5 && b.is_neg() { fail rt.range_error("Exponent must be positive") }
     let r: Option<std.bigint.BigInt> = match op {
         0 => js.big.add(a, b)
         1 => js.big.sub(a, b)
@@ -152,8 +152,8 @@ priv fn big_op(mut rt: Runtime, op: u32, x: Value, y: Value) -> Value fails { Th
         9 => .Some(a.bit_and(b))
         10 => .Some(a.bit_or(b))
         11 => .Some(a.bit_xor(b))
-        _ => { fail rt.type_error("BigInt has no unsigned shift") }
+        _ => { fail rt.type_error("BigInts have no unsigned right shift, use >> instead") }
     }
-    let .Some(n) = r else { fail rt.range_error("Invalid BigInt operation") }
+    let .Some(n) = r else { fail rt.range_error(if op == 3 || op == 4 { "Division by zero" } else { "Maximum BigInt size exceeded" }) }
     store_big(mut rt, n)
 }

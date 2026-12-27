@@ -131,7 +131,7 @@ priv fn date_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
         if hint != "string" && hint != "default" { fail rt.type_error("Invalid Date hint") }
         return rt.ordinary_to_primitive(o, .String)?
     }
-    if rt.class_of(o) != CLASS_DATE { fail rt.type_error("Date method requires a Date") }
+    if rt.class_of(o) != CLASS_DATE { fail rt.type_error("this is not a Date object.") }
     let t = rt.hidden(o, 0).as_num()
     if id <= 11 {
         let text = match id {

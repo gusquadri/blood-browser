@@ -66,14 +66,14 @@ pub fn to_big(mut rt: Runtime, v: Value, allow_number: bool) -> Value fails { Th
     if x.is_bool() { return if x == TRUE { rt.new_bigint(false, [1]) } else { rt.new_bigint(false, []) } }
     if x.is_string() {
         let b = numeric_bytes(mut rt, x)
-        let .Some(n) = js.big.from_text(b) else { fail rt.syntax_error("Invalid BigInt") }
+        let .Some(n) = js.big.from_text(b) else { fail rt.syntax_error("Cannot convert ${rt.to_utf8(x)} to a BigInt") }
         return store_big(mut rt, n)
     }
     if x.is_number() && allow_number {
-        let .Some(n) = js.big.from_f64(x.as_num()) else { fail rt.range_error("BigInt requires an integer") }
+        let .Some(n) = js.big.from_f64(x.as_num()) else { fail rt.range_error("The number ${value_text(mut rt, x)} cannot be converted to a BigInt because it is not an integer") }
         return store_big(mut rt, n)
     }
-    fail rt.type_error("Cannot convert to BigInt")
+    fail rt.type_error("Cannot convert ${value_text(mut rt, x)} to a BigInt")
 }
 
 priv fn describe_symbol(mut rt: Runtime, v: Value) -> Value fails { Throw } {

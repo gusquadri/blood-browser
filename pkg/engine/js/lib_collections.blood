@@ -130,7 +130,7 @@ priv fn collection_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Thro
     let y = rt.arg(a, 1)
     if id >= 64 { return weak_call(mut rt, op, set, this, x, y)? }
     if op == 0 {
-        if rt.new_target.is_undefined() { fail rt.type_error("Collection requires new") }
+        if rt.new_target.is_undefined() { fail rt.type_error("Constructor ${if set { "Set" } else { "Map" }} requires 'new'") }
         let proto = rt.proto_from_new_target(P_MAP + id / 32)?
         let o = ordered_new(mut rt, proto, class)
         return fill_collection(mut rt, o, x, set)?

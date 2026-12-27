@@ -226,7 +226,7 @@ priv fn json_write(mut rt: Runtime, mut w: JsonWriter, obj: Value, k: Key) -> bo
         if v.as_num().is_finite() { w.out.push_str(js.num.to_text(v.as_num())) } else { w.out.push_str("null") }
     } else if v.is_null() { w.out.push_str("null") }
     else if v.is_bool() { w.out.push_str(if v == TRUE { "true" } else { "false" }) }
-    else if v.is_bigint() { fail rt.type_error("Cannot serialize BigInt") }
+    else if v.is_bigint() { fail rt.type_error("Do not know how to serialize a BigInt") }
     else if rt.is_state(v, RAW_JSON) {
         let raw = rt.to_wtf8(rt.hidden(v, 1))
         w.out.push_bytes(raw)

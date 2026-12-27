@@ -5,11 +5,22 @@ namespace js
 pub struct Iter { pub object: Value, pub next: Value }
 
 pub fn Runtime.iterate(mut rt: Runtime, v: Value) -> Iter fails { Throw } {
+    if v.is_nullish() { fail not_iterable(mut rt, v) }
     let f = rt.get_method(v, js.sym.AT_ITERATOR)?
-    if f.is_undefined() { fail rt.type_error("Value is not iterable") }
+    if f.is_undefined() { fail not_iterable(mut rt, v) }
     let object = if v.is_object() && f == rt.proto(F_ARRAY_VALUES) { array_iterator(mut rt, v, 3) } else { rt.call(f, v, [])? }
     if !object.is_object() { fail rt.type_error("Iterator is not an object") }
     Iter { object, next: rt.get(object, js.sym.NEXT)? }
+}
+
+priv fn not_iterable(mut rt: Runtime, v: Value) -> Throw {
+    rt.type_error("${kind_text(mut rt, v)} is not iterable (cannot read property Symbol(Symbol.iterator))")
+}
+
+/// `iterate`, for a value that the source of a script names.
+priv fn iterate_written(mut rt: Runtime, v: Value) -> Iter fails { Throw } {
+    if v.is_nullish() || (rt.get_method(v, js.sym.AT_ITERATOR)?).is_undefined() { fail rt.type_error("${value_text(mut rt, v)} is not iterable") }
+    rt.iterate(v)?
 }
 
 priv fn array_iterator(mut rt: Runtime, o: Value, mode: u64) -> Value {

@@ -10,9 +10,9 @@ priv fn make_class(mut rt: Runtime, unit: u32, id: u32, parent: Value, env: Valu
     if c.heritage != NIL {
         if parent.is_null() { proto = NULL }
         else {
-            if !rt.is_constructor(parent) { fail rt.type_error("Invalid class heritage") }
+            if !rt.is_constructor(parent) { fail rt.type_error("Class extends value ${value_text(mut rt, parent)} is not a constructor or null") }
             proto = rt.get(parent, js.sym.PROTOTYPE)?
-            if !proto.is_null() && !proto.is_object() { fail rt.type_error("Invalid superclass prototype") }
+            if !proto.is_null() && !proto.is_object() { fail rt.type_error("Class extends value does not have valid prototype property ${value_text(mut rt, proto)}") }
             base = parent
         }
     }
@@ -184,13 +184,31 @@ priv fn install_private(mut rt: Runtime, obj: Value, k: Key, kind: u32, v: Value
     }
 }
 
+priv fn no_private(mut rt: Runtime, k: Key, write: bool) -> Throw {
+    let name = rt.key_text(k)
+    if write { rt.type_error("Cannot write private member $name to an object whose class did not declare it") }
+    else { rt.type_error("Cannot read private member $name from an object whose class did not declare it") }
+}
+
+priv fn class_call(mut rt: Runtime, f: Value) -> Throw {
+    let name = stack_data(mut rt, f, js.sym.NAME)
+    let text = if name.is_string() { rt.to_utf8(name) } else { "" }
+    rt.type_error("Class constructor $text cannot be invoked without 'new'")
+}
+
+priv fn bad_super(mut rt: Runtime, parent: Value, f: Value) -> Throw {
+    let name = stack_data(mut rt, f, js.sym.NAME)
+    let text = if name.is_string() && rt.str_len(name) != 0 { rt.to_utf8(name) } else { "anonymous class" }
+    rt.type_error("Super constructor ${value_text(mut rt, parent)} of $text is not a constructor")
+}
+
 priv fn private_access(mut rt: Runtime, obj: Value, k: Key, write: bool, value: Value) -> Value fails { Throw } {
-    if !obj.is_object() { fail rt.type_error("Invalid private field receiver") }
-    let .Some(record) = rt.private_slots.lookup(obj.ix()) else { fail rt.type_error("Private member not present") }
-    let .Some(d) = ordinary_get_own(mut rt, record.ix(), k) else { fail rt.type_error("Private member not present") }
+    if !obj.is_object() { fail no_private(mut rt, k, write) }
+    let .Some(record) = rt.private_slots.lookup(obj.ix()) else { fail no_private(mut rt, k, write) }
+    let .Some(d) = ordinary_get_own(mut rt, record.ix(), k) else { fail no_private(mut rt, k, write) }
     if d.is_accessor() {
         let f = if write { d.set } else { d.get }
-        if f.is_undefined() { fail rt.type_error("Missing private accessor") }
+        if f.is_undefined() { let name = rt.key_text(k); fail rt.type_error("'$name' was defined without a ${if write { "setter" } else { "getter" }}") }
         if write { return rt.call(f, obj, [value])? }
         return rt.call(f, obj, [])?
     }
@@ -203,13 +221,13 @@ priv fn private_access(mut rt: Runtime, obj: Value, k: Key, write: bool, value: 
 priv fn default_ctor(mut rt: Runtime, a: Args) -> Value fails { Throw } {
     let f = rt.callee(a)
     let target = rt.new_target
-    if target.is_undefined() { fail rt.type_error("Class constructor requires new") }
+    if target.is_undefined() { fail class_call(mut rt, f) }
     let parent = rt.hidden(f, 2)
     let obj = if parent.is_undefined() {
         let p = rt.proto_from_new_target(P_OBJECT)?
         rt.new_object_with(p, CLASS_OBJECT, 0)
     } else {
-        if !rt.is_constructor(parent) { fail rt.type_error("Invalid superclass") }
+        if !rt.is_constructor(parent) { fail bad_super(mut rt, parent, f) }
         let args = rt.stack.slice(a.base.to_u64(), (a.base + a.argc).to_u64())
         apply(mut rt, parent, UNDEFINED, args, target)?
     }

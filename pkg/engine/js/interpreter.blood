@@ -171,10 +171,10 @@ priv fn push_frame(mut rt: Runtime, args: u32, argc: u32, target: Value, dst: u3
     }
     let this = rt.stack[args + 1]
     let kind = info.kind
-    if (kind is .ClassConstructor | .DerivedConstructor) && !target.is_object() { fail rt.type_error("Class constructor requires new") }
+    if (kind is .ClassConstructor | .DerivedConstructor) && !target.is_object() { fail class_call(mut rt, rt.stack[args]) }
     if kind is .DerivedConstructor { this = EMPTY }
     else if target.is_object() {
-        if !info.ctor { fail rt.type_error("Not a constructor") }
+        if !info.ctor { fail not_constructor(mut rt, rt.stack[args]) }
         let p = rt.get(target, js.sym.PROTOTYPE)?
         if !p.is_object() { p = default_prototype(mut rt, target, P_OBJECT)? }
         this = rt.new_object_with(p, CLASS_OBJECT, 0)
@@ -460,7 +460,8 @@ priv fn dispatch(mut rt: Runtime, entry: u64) -> Value fails { Throw } {
                 let v = Value { bits: rt.heap[env_slot(rt, scope_out(rt, rt.stack[base + 1], b), c)] }
                 if v.is_empty() {
                     rt.frames[fi].pc = pc
-                    fail rt.reference_error("Cannot access before initialization")
+                    let name = slot_name(mut rt, scope_out(rt, rt.stack[base + 1], b), c)
+                    fail unborn(mut rt, name)
                 }
                 rt.stack[dst] = v
             }
@@ -468,7 +469,8 @@ priv fn dispatch(mut rt: Runtime, entry: u64) -> Value fails { Throw } {
                 let at = env_slot(rt, scope_out(rt, rt.stack[base + 1], b >> 1), c)
                 if b & 1 == 0 && (Value { bits: rt.heap[at] }).is_empty() {
                     rt.frames[fi].pc = pc
-                    fail rt.reference_error("Cannot access before initialization")
+                    let name = slot_name(mut rt, scope_out(rt, rt.stack[base + 1], b >> 1), c)
+                    fail unborn(mut rt, name)
                 }
                 rt.heap[at] = rt.stack[dst].bits
             }
@@ -489,7 +491,7 @@ priv fn dispatch(mut rt: Runtime, entry: u64) -> Value fails { Throw } {
             LEAVE => { rt.stack[dst] = Value { bits: rt.heap[rt.stack[dst].ix() + 2] } }
             CLEAR => { for i in 0u32..b { rt.stack[dst + i] = if c == 0 { UNDEFINED } else { EMPTY } } }
             COERCIBLE => {
-                if rt.stack[dst].is_nullish() { rt.frames[fi].pc = pc; fail rt.type_error("Cannot destructure null or undefined") }
+                if rt.stack[dst].is_nullish() { rt.frames[fi].pc = pc; let what = value_text(mut rt, rt.stack[dst]); fail rt.type_error("Cannot destructure '$what' as it is $what.") }
             }
             RARE => {
                 if (ins >> 8) & 255 == SWITCH {
@@ -898,14 +900,14 @@ priv fn dispatch(mut rt: Runtime, entry: u64) -> Value fails { Throw } {
                     defer { rt.realm = saved }
                     let info = rt.funcs[frame.func]
                     if !v.is_undefined() && rt.units[info.unit].tree.funcs[info.index].kind is .DerivedConstructor {
-                        fail rt.type_error("Derived constructor returned a primitive")
+                        fail rt.type_error("Derived constructors may only return object or undefined")
                     }
                     v = rt.stack[base + 2]
                     if v.is_empty() {
                         let slot = shared_this_slot(mut rt, frame)
                         if slot != 0 { v = rt.val(slot) }
                     }
-                    if v.is_empty() { fail rt.reference_error("super() has not been called") }
+                    if v.is_empty() { fail rt.reference_error("Must call super constructor in derived class before accessing 'this' or returning from derived constructor") }
                 }
                 if frame.flags & FRAME_RESUMED != 0 && rt.hidden(frame.new_target, G_ASYNC).is_undefined() {
                     let g = frame.new_target
@@ -995,7 +997,10 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
         }
         BRAND => {
             let key = Key { bits: rt.stack[base + b].bits }
-            if !x.is_object() { fail rt.type_error("Invalid private field receiver") }
+            if !x.is_object() {
+                let name = rt.key_text(key)
+                fail rt.type_error("Cannot use 'in' operator to search for '$name' in ${value_text(mut rt, x)}")
+            }
             let has = rt.private_slots.lookup(x.ix()) is .Some(record) && rt.find_prop(rt.shape_of(record.ix()), key) != NIL
             if c == 0 {
                 if !has { fail rt.type_error("Private member not present") }
@@ -1010,7 +1015,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
             let args = elements(mut rt, list)?
             if !f.is_object() { fail rt.type_error("Invalid super") }
             let parent = rt.proto_of(f.ix())?
-            if !rt.is_constructor(parent) { fail rt.type_error("Invalid superclass") }
+            if !rt.is_constructor(parent) { fail bad_super(mut rt, parent, f) }
             out = apply(mut rt, parent, UNDEFINED, args, target)?
             bind_super_this(mut rt, frame, out)?
         }
@@ -1048,7 +1053,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
         OBJECT => { out = rt.new_object() }
         SPREAD => {
             let v = rt.stack[base + b]
-            let it = rt.iterate(v)?
+            let it = iterate_written(mut rt, v)?
             append_rest(mut rt, x, it)?
             return
         }
@@ -1116,7 +1121,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
             } else {
                 let o = rt.to_object(obj)?
                 let ok = rt.delete(o, k)?
-                if !ok && info.strict { fail rt.type_error("Cannot delete property") }
+                if !ok && info.strict { fail undeleted(mut rt, o, k) }
                 out = Value.bool(ok)
             }
         }
@@ -1175,12 +1180,12 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
             return
         }
         CHECK => {
-            if x.is_empty() { fail rt.reference_error("Cannot access before initialization") }
+            if x.is_empty() { let name = rt.unit_name(unit, b); let name = rt.to_utf8(name); fail unborn(mut rt, name) }
             return
         }
         CONST_ERR => {
             if c == 1 && !info.strict { return }
-            fail rt.type_error("Assignment to constant variable")
+            fail rt.type_error("Assignment to constant variable.")
         }
         RESOLVE => {
             let key = rt.unit_key(unit, b)
@@ -1206,7 +1211,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
                     if !lexical && obj != global && !rt.has(obj, key)? {
                         if info.strict { fail rt.reference_error("Binding has been deleted") }
                     } else { out = rt.get(obj, key)? }
-                    if out.is_empty() { fail rt.reference_error("Cannot access before initialization") }
+                    if out.is_empty() { let name = rt.key_text(key); fail unborn(mut rt, name) }
                 }
             } else if op == DEL_NAME {
                 if lexical {
@@ -1216,9 +1221,9 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
             } else {
                 if lexical {
                     if rt.get_own(obj.ix(), key)? is .Some(d) {
-                        if !init && d.value.is_empty() { fail rt.reference_error("Cannot access before initialization") }
+                        if !init && d.value.is_empty() { let name = rt.key_text(key); fail unborn(mut rt, name) }
                         if !init && !info.strict && d.flags & 7 == ENUMERABLE { return }
-                        if !init && d.flags & WRITABLE == 0 { fail rt.type_error("Assignment to constant variable") }
+                        if !init && d.flags & WRITABLE == 0 { fail rt.type_error("Assignment to constant variable.") }
                         rt.define_flags(obj, key, x, d.flags & 7)
                     }
                 } else {
@@ -1299,7 +1304,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
         }
         ITER => {
             let src = rt.stack[base + b]
-            let it = rt.iterate(src)?
+            let it = iterate_written(mut rt, src)?
             out = rt.new_state_object(NULL, 0, [it.object, it.next, FALSE])
         }
         NEXT | CLOSE_ITER => {

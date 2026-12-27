@@ -62,7 +62,7 @@ priv fn array_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
     }
     if id == 3 { return lib_array_from(mut rt, this, x, y, z)? }
     if id == 19 || id == 33 {
-        if !x.is_undefined() && !rt.is_callable(x) { fail rt.type_error("Invalid compare function") }
+        if !x.is_undefined() && !rt.is_callable(x) { fail rt.type_error("The comparison function must be either a function or undefined: ${value_text(mut rt, x)}") }
     }
     let o = rt.to_object(this)?
     if id == 5 {
@@ -243,7 +243,7 @@ priv fn array_slice(mut rt: Runtime, o: Value, lo: u64, hi: u64) -> Value fails 
 
 priv fn array_callback(mut rt: Runtime, o: Value, n: u64, id: u32, a: Args) -> Value fails { Throw } {
     let f = rt.arg(a, 0)
-    if !rt.is_callable(f) { fail rt.type_error("Invalid callback") }
+    if !rt.is_callable(f) { fail not_callable(mut rt, f) }
     let receiver = rt.arg(a, 1)
     let reduce = id == 27 || id == 28
     let acc = if a.argc >= 2 { receiver } else { EMPTY }

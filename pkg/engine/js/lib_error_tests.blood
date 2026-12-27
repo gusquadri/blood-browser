@@ -20,3 +20,104 @@ test "Error stack getter brands, assignment shadows, deletion reveals saved trac
     assert rt.eval_script("new Proxy(e,{}).stack", "proxy.js")? == UNDEFINED
     assert (try rt.eval_script("e.stack = 42", "bad.js")).is_err()
 }
+
+test "errors say what Chrome's say" {
+    let rt = Runtime.new()?
+    defer rt.close()
+    rt.eval_script("function said(code){try{(0,eval)(code);return 'no error'}catch(e){return String(e)}}", "said.js")?
+    let cases: Vec<[str; 2]> = [
+        ["const a=1;a=2", "TypeError: Assignment to constant variable."]
+        ["new Map(1)", "TypeError: number 1 is not iterable (cannot read property Symbol(Symbol.iterator))"]
+        ["new Map([1])", "TypeError: Iterator value 1 is not an entry object"]
+        ["new Set({})", "TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))"]
+        ["Object.fromEntries({})", "TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))"]
+        ["Array.from(1,2)", "TypeError: number 2 is not a function"]
+        ["new Promise", "TypeError: Promise resolver undefined is not a function"]
+        ["new Promise({})", "TypeError: Promise resolver #<Object> is not a function"]
+        ["new Promise([1])", "TypeError: Promise resolver [object Array] is not a function"]
+        ["Promise()", "TypeError: Promise constructor cannot be invoked without 'new'"]
+        ["Map()", "TypeError: Constructor Map requires 'new'"]
+        ["WeakMap()", "TypeError: Constructor WeakMap requires 'new'"]
+        ["1n+1", "TypeError: Cannot mix BigInt and other types, use explicit conversions"]
+        ["BigInt(1.5)", "RangeError: The number 1.5 cannot be converted to a BigInt because it is not an integer"]
+        ["BigInt('x')", "SyntaxError: Cannot convert x to a BigInt"]
+        ["BigInt(undefined)", "TypeError: Cannot convert undefined to a BigInt"]
+        ["(1).toFixed(101)", "RangeError: toFixed() digits argument must be between 0 and 100"]
+        ["(1).toString(1)", "RangeError: toString() radix argument must be between 2 and 36"]
+        ["'a'.repeat(-1)", "RangeError: Invalid count value: -1"]
+        ["'a'.startsWith(/a/)", "TypeError: First argument to String.prototype.startsWith must not be a regular expression"]
+        ["'a'.includes(/a/)", "TypeError: First argument to String.prototype.includes must not be a regular expression"]
+        ["'a'.endsWith(/a/)", "TypeError: First argument to String.prototype.endsWith must not be a regular expression"]
+        ["String.fromCodePoint(-1)", "RangeError: Invalid code point -1"]
+        ["[].forEach({})", "TypeError: object is not a function"]
+        ["[].forEach(null)", "TypeError: object null is not a function"]
+        ["[].forEach('a')", "TypeError: string \"a\" is not a function"]
+        ["[].map()", "TypeError: undefined is not a function"]
+        ["Object.setPrototypeOf({},1)", "TypeError: Object prototype may only be an Object or null: 1"]
+        ["Object.setPrototypeOf(Object.preventExtensions({}),{})", "TypeError: #<Object> is not extensible"]
+        ["Object.create(1)", "TypeError: Object prototype may only be an Object or null: 1"]
+        ["Object.defineProperty({},'a',1)", "TypeError: Property description must be an object: 1"]
+        ["Object.defineProperty({},'a',{get:1})", "TypeError: Getter must be a function: 1"]
+        ["Object.defineProperty({},'a',{set:1})", "TypeError: Setter must be a function: 1"]
+        ["Object.defineProperty(Object.freeze({}),'a',{value:1})", "TypeError: Cannot define property a, object is not extensible"]
+        ["Object.defineProperty(Object.defineProperty({},'a',{value:1}),'a',{value:2})", "TypeError: Cannot redefine property: a"]
+        ["'use strict';var o=Object.freeze({a:1});o.a=2", "TypeError: Cannot assign to read only property 'a' of object '#<Object>'"]
+        ["'use strict';var o=Object.freeze({a:1});o.b=2", "TypeError: Cannot add property b, object is not extensible"]
+        ["'use strict';var o=Object.freeze([1]);o[0]=2", "TypeError: Cannot assign to read only property '0' of object '[object Array]'"]
+        ["'use strict';var o=Object.freeze({a:1});delete o.a", "TypeError: Cannot delete property 'a' of #<Object>"]
+        ["'use strict';({get a(){return 1}}).a=2", "TypeError: Cannot set property a of #<Object> which has only a getter"]
+        ["'use strict';'abc'.length=1", "TypeError: Cannot assign to read only property 'length' of string 'abc'"]
+        ["'use strict';'abc'[0]='x'", "TypeError: Cannot assign to read only property '0' of string 'abc'"]
+        ["'use strict';'abc'.foo=1", "TypeError: Cannot create property 'foo' on string 'abc'"]
+        ["'use strict';var o=Object.freeze(new (class Foo{constructor(){this.a=1}}));o.a=2", "TypeError: Cannot assign to read only property 'a' of object '#<Foo>'"]
+        ["'use strict';var o=Object.freeze(Object.create(null,{a:{value:1}}));o.a=2", "TypeError: Cannot assign to read only property 'a' of object '[object Object]'"]
+        ["'use strict';delete Object.freeze(function f(){}).name", "TypeError: Cannot delete property 'name' of function f(){}"]
+        ["tdz;let tdz=1", "ReferenceError: Cannot access 'tdz' before initialization"]
+        ["tdz=1;let tdz", "ReferenceError: Cannot access 'tdz' before initialization"]
+        ["new K;class K{}", "ReferenceError: Cannot access 'K' before initialization"]
+        ["1 in 1", "TypeError: Cannot use 'in' operator to search for '1' in 1"]
+        ["1 instanceof 1", "TypeError: Right-hand side of 'instanceof' is not an object"]
+        ["1 instanceof {}", "TypeError: Right-hand side of 'instanceof' is not callable"]
+        ["class A{};A()", "TypeError: Class constructor A cannot be invoked without 'new'"]
+        ["class A extends Object{constructor(){}};new A", "ReferenceError: Must call super constructor in derived class before accessing 'this' or returning from derived constructor"]
+        ["class A extends Object{constructor(){super();super()}};new A", "ReferenceError: Super constructor may only be called once"]
+        ["class A extends null{};new A", "TypeError: Super constructor null of A is not a constructor"]
+        ["class A extends null{constructor(){super()}};new A", "TypeError: Super constructor null of A is not a constructor"]
+        ["class A extends 1{}", "TypeError: Class extends value 1 is not a constructor or null"]
+        ["class A extends (()=>1){}", "TypeError: Class extends value ()=>1 is not a constructor or null"]
+        ["function F(){}F.prototype=1;class A extends F{}", "TypeError: Class extends value does not have valid prototype property 1"]
+        ["class A{#x;static t(o){return o.#x}};A.t({})", "TypeError: Cannot read private member #x from an object whose class did not declare it"]
+        ["class A{#x;static t(o){o.#x=1}};A.t({})", "TypeError: Cannot write private member #x to an object whose class did not declare it"]
+        ["class A{static #x;static t(o){return #x in o}};A.t(1)", "TypeError: Cannot use 'in' operator to search for '#x' in 1"]
+        ["Function.prototype.call.call(1)", "TypeError: Function.prototype.call was called on 1, which is a number and not a function"]
+        ["Function.prototype.apply.call(1)", "TypeError: Function.prototype.apply was called on 1, which is a number and not a function"]
+        ["Reflect.apply(1)", "TypeError: Function.prototype.apply was called on 1, which is a number and not a function"]
+        ["Reflect.construct(1,[])", "TypeError: 1 is not a constructor"]
+        ["Reflect.construct(Object,[],1)", "TypeError: 1 is not a constructor"]
+        ["Reflect.construct(Math.max,[])", "TypeError: function max() { [native code] } is not a constructor"]
+        ["Reflect.ownKeys(1)", "TypeError: Reflect.ownKeys called on non-object"]
+        ["Reflect.get(1,'a')", "TypeError: Reflect.get called on non-object"]
+        ["new Proxy({},1)", "TypeError: Cannot create proxy with a non-object as target or handler"]
+        ["Proxy()", "TypeError: Constructor Proxy requires 'new'"]
+        ["'use strict';new Proxy({},{set(){return false}}).a=1", "TypeError: 'set' on proxy: trap returned falsish for property 'a'"]
+        ["'use strict';delete new Proxy({},{deleteProperty(){return false}}).a", "TypeError: 'deleteProperty' on proxy: trap returned falsish for property 'a'"]
+        ["Object.defineProperty(new Proxy({},{defineProperty(){return false}}),'a',{})", "TypeError: 'defineProperty' on proxy: trap returned falsish for property 'a'"]
+        ["JSON.stringify(1n)", "TypeError: Do not know how to serialize a BigInt"]
+    ]
+    let wrong = ""
+    for c in cases {
+        let f = rt.get(rt.global(), rt.key("said"))?
+        let code = rt.str(c[0])
+        let v = rt.call(f, UNDEFINED, [code])?
+        let got = rt.to_utf8(v)
+        if got != c[1] { wrong = "$wrong\n${c[0]}: $got" }
+    }
+    assert wrong == ""
+}
+
+test "native getters and symbol methods say their names" {
+    let rt = Runtime.new()?
+    defer rt.close()
+    let v = rt.eval_script("[Object.getOwnPropertyDescriptor(Map.prototype,'size').get,RegExp.prototype[Symbol.match],Math.max].join('|')", "names.js")?
+    assert rt.to_utf8(v) == "function get size() { [native code] }|function [Symbol.match]() { [native code] }|function max() { [native code] }"
+}

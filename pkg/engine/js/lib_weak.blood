@@ -47,7 +47,7 @@ priv fn weak_grow(mut rt: Runtime, o: Value) fails { Throw } {
 
 priv fn weak_call(mut rt: Runtime, op: u32, set: bool, o: Value, x: Value, y: Value) -> Value fails { Throw } {
     if op == 0 {
-        if rt.new_target.is_undefined() { fail rt.type_error("Weak collection requires new") }
+        if rt.new_target.is_undefined() { fail rt.type_error("Constructor ${if set { "WeakSet" } else { "WeakMap" }} requires 'new'") }
         let proto = rt.proto_from_new_target(if set { P_WEAK_SET } else { P_WEAK_MAP })?
         let obj = rt.new_object_with(proto, CLASS_WEAK_MAP, 3)
         rt.set_hidden(obj, 1, Value.raw(0))

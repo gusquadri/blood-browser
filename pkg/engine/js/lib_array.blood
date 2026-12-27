@@ -47,7 +47,7 @@ priv fn lib_array_extra(mut rt: Runtime, id: u32, a: Args) -> Value fails { Thro
         return rt.build(move buf)
     }
     let x = rt.arg(a, 0)
-    if id == 1 && !rt.is_callable(x) { fail rt.type_error("Mapper must be a function") }
+    if id == 1 && !rt.is_callable(x) { fail not_callable(mut rt, x) }
     let depth = if id == 1 || x.is_undefined() { 1.0 } else { rt.to_integer(x)? }
     let result = lib_species_array(mut rt, o, 0)?
     let frames: Vec<FlatFrame> = []
@@ -121,7 +121,7 @@ priv fn lib_array_of(mut rt: Runtime, ctor: Value, a: Args) -> Value fails { Thr
 }
 
 priv fn lib_array_from(mut rt: Runtime, ctor: Value, src: Value, map: Value, this: Value) -> Value fails { Throw } {
-    if !map.is_undefined() && !rt.is_callable(map) { fail rt.type_error("Invalid mapping function") }
+    if !map.is_undefined() && !rt.is_callable(map) { fail not_callable(mut rt, map) }
     let f = rt.get_method(src, js.sym.AT_ITERATOR)?
     if !f.is_undefined() {
         let result = if rt.is_constructor(ctor) { rt.construct(ctor, [])? } else { rt.new_array([]) }

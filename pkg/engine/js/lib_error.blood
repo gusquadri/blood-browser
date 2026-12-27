@@ -129,8 +129,65 @@ pub fn source_url(b: [u8]) -> str {
 priv fn value_text(mut rt: Runtime, v: Value) -> str {
     if v.is_string() { return rt.to_utf8(v) }
     if v.is_symbol() { return rt.key_text(Key { bits: v.bits }) }
-    if v.is_object() { return if rt.class_of(v) == CLASS_ARRAY { "[object Array]" } else { "#<Object>" } }
+    if v.is_object() {
+        if rt.class_of(v) == CLASS_ARRAY { return "[object Array]" }
+        if rt.is_callable(v) && rt.class_of(v) != CLASS_PROXY { return rt.plain_text(v) }
+        let name = maker_name(mut rt, v)
+        return if name == "" { "[object Object]" } else { "#<$name>" }
+    }
     rt.to_text(v) catch { Throw { .. } => "value" }
+}
+
+/// A value nobody has a name for in the source: its type, and what is short enough to tell.
+priv fn kind_text(mut rt: Runtime, v: Value) -> str {
+    let kind = rt.type_of(v)
+    let kind = rt.to_utf8(kind)
+    if v.is_string() { return "$kind \"${rt.to_utf8(v)}\"" }
+    if v.is_null() || v.is_bool() || v.is_number() { "$kind ${value_text(mut rt, v)}" } else { kind }
+}
+
+priv fn not_callable(mut rt: Runtime, f: Value) -> Throw { rt.type_error("${kind_text(mut rt, f)} is not a function") }
+priv fn not_constructor(mut rt: Runtime, f: Value) -> Throw { rt.type_error("${value_text(mut rt, f)} is not a constructor") }
+priv fn not_prototype(mut rt: Runtime, v: Value) -> Throw { rt.type_error("Object prototype may only be an Object or null: ${value_text(mut rt, v)}") }
+
+/// A variable that was used before its declaration ran.
+priv fn unborn(mut rt: Runtime, name: str) -> Throw { rt.reference_error("Cannot access '$name' before initialization") }
+
+/// The name of the variable in a slot of a scope.
+priv fn slot_name(mut rt: Runtime, env: u32, slot: u32) -> str {
+    let shape = rt.shape_of(env)
+    for i in 0u32..rt.shapes[shape].count {
+        let p = rt.prop_at(shape, i)
+        if p.key != 0 && p.slot == slot { return rt.key_text(Key { bits: p.key }) }
+    }
+    "variable"
+}
+
+/// Why `v[key] = x` didn't work.
+priv fn unset_error(mut rt: Runtime, v: Value, key: Key) -> Throw {
+    let name = rt.key_text(key)
+    if v.is_object() && rt.class_of(v) == CLASS_PROXY { return rt.type_error("'set' on proxy: trap returned falsish for property '$name'") }
+    let own: Option<Desc> = .None
+    if v.is_object() { own = rt.get_own(v.ix(), key) catch { Throw { .. } => .None } }
+    if v.is_string() && (key.bits == js.sym.LENGTH.bits || (key.is_index() && key.ix() < rt.str_len(v))) {
+        return rt.type_error("Cannot assign to read only property '$name' of string '${rt.to_utf8(v)}'")
+    }
+    let o = v
+    let missing = own is .None
+    while o.is_object() && own is .None && rt.class_of(o) != CLASS_PROXY {
+        o = rt.proto_of(o.ix()) catch { Throw { .. } => NULL }
+        if o.is_object() { own = rt.get_own(o.ix(), key) catch { Throw { .. } => .None } }
+    }
+    let text = value_text(mut rt, v)
+    if own is .Some(d) {
+        if d.is_accessor() {
+            let holder = value_text(mut rt, o)
+            return rt.type_error("Cannot set property $name of $holder which has only a getter")
+        }
+        if !missing || d.flags & WRITABLE == 0 { return rt.type_error("Cannot assign to read only property '$name' of object '$text'") }
+    }
+    if v.is_object() { return rt.type_error("Cannot add property $name, object is not extensible") }
+    rt.type_error("Cannot create property '$name' on ${rt.to_utf8(rt.type_of(v))} '$text'")
 }
 
 /// The function or class of the call that is running, as its source has it: `a.b` in `a.b()`. What isn't
@@ -362,17 +419,23 @@ priv fn receiver_name(mut rt: Runtime, frame: Frame, info: Func) -> str {
         let own = stack_data(mut rt, this, js.sym.NAME)
         return if own.is_string() && rt.str_len(own) != 0 { rt.to_utf8(own) } else { "Function" }
     }
-    let o = this
+    let name = maker_name(mut rt, this)
+    if name == "" { "Object" } else { name }
+}
+
+/// The name of the class or function that made an object, "" for none.
+priv fn maker_name(mut rt: Runtime, v: Value) -> str {
+    let o = v
     for _i in 0..64 {
         let c = stack_data(mut rt, o, js.sym.CONSTRUCTOR)
         if c.is_object() {
             let n = stack_data(mut rt, c, js.sym.NAME)
             if n.is_string() && rt.str_len(n) != 0 { return rt.to_utf8(n) }
         }
-        o = rt.proto_of(o.ix()) catch { Throw { .. } => return "Object" }
+        o = rt.proto_of(o.ix()) catch { Throw { .. } => return "" }
         if !o.is_object() || rt.class_of(o) == CLASS_PROXY { break }
     }
-    "Object"
+    ""
 }
 
 priv fn stack_text(mut rt: Runtime, e: Value, skip: Value) -> Value {
