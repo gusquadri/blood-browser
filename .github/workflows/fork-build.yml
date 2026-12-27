@@ -92,6 +92,9 @@ jobs:
           [ "${{ matrix.part }}" != check ] || blood check || rc=1
           for p in ${{ matrix.packages }}; do
             echo "== $p $(date +%T)"
-            blood test "pkg/$p" --slowest 5 || rc=1
+            # The compiler hangs at times. What it has already judged is kept for the second try.
+            code=0; timeout -k 30 1100 blood test "pkg/$p" --slowest 5 || code=$?
+            if [ $code = 124 ] || [ $code = 137 ]; then code=0; timeout -k 30 1100 blood test "pkg/$p" --slowest 5 || code=$?; fi
+            [ $code = 0 ] || rc=1
           done
           exit $rc

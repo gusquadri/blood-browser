@@ -329,7 +329,8 @@ pub fn call_ctor(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> bool {
             return true
         }
     }
-    let e = illegal_constructor(mut rt, cls)
+    // Chrome only names the class to those who say `new`.
+    let e = if rt.new_target.is_object() { illegal_constructor(mut rt, cls) } else { rt.type_error("Illegal constructor") }
     rt.threw(e.v)
 }
 

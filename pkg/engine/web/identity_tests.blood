@@ -138,7 +138,8 @@ test "names that only Chrome has come with an identity" {
     // Classes nothing makes: named, with members that refuse everything.
     assert win_eval(mut rt, """
         var refused = f => { try { f() } catch (e) { return e instanceof TypeError && e.message } return '' };
-        typeof GPUDevice === 'function' && refused(() => new GPUDevice()) === "Illegal constructor" &&
+        typeof GPUDevice === 'function' && refused(() => new GPUDevice()) === "Failed to construct 'GPUDevice': Illegal constructor" &&
+        refused(() => GPUDevice()) === "Illegal constructor" &&
         refused(() => GPUDevice.prototype.queue).includes('Illegal invocation') &&
         refused(() => GPUDevice.prototype.createBuffer({})).includes('Illegal invocation') &&
         GPUBufferUsage.MAP_READ === 1 && !Object.keys(window).includes('GPUDevice')

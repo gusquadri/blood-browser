@@ -57,15 +57,20 @@ test "what a client says of the agent is completed, and yields to the identity's
 
 test "a page sees the device from its first script on" {
     let c = device_page(read_identity(DEVICE)?)
+    // A named zone comes from a file of the system, which an offline page waits for in vain.
+    c.config.identity.timezone = "GMT-3"
     c.config.width = 1200
     c.config.height = 813
     let p = web.Page.open(net.Handle.offline()?, page_options_of(c.config))
     defer p.close()
     assume_identity(mut c, mut p)
-    let seen = p.evaluate("""
-        [navigator.platform, navigator.vendor, navigator.hardwareConcurrency, navigator.deviceMemory, navigator.language, navigator.webdriver,
+    let _ = p.set_content("""
+        <body><script>
+        var seen = [navigator.platform, navigator.vendor, navigator.hardwareConcurrency, navigator.deviceMemory, navigator.language, navigator.webdriver,
         screen.width, screen.availHeight, innerWidth, innerHeight, outerWidth, outerHeight, screenX, screenY,
-        Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.userAgentData.platform].join('|')
-        """)?
-    assert seen == "\"Win32|Google Inc.|12|16|pt-BR|false|1920|1032|1200|813|1200|900|10|20|America/Sao_Paulo|Windows\""
+        Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.userAgentData.platform].join('|');
+        </script>
+        """, "https://example.test/")
+    p.wait(.Load, 2000)?
+    assert p.evaluate("seen")? == "\"Win32|Google Inc.|12|16|pt-BR|false|1920|1032|1200|813|1200|900|10|20|-03:00|Windows\""
 }
