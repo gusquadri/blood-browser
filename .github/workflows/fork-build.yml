@@ -61,20 +61,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: check
-            command: blood check
-          - part: app
-            command: blood test pkg/app --slowest 10
-          - part: web
-            command: blood test pkg/engine/web --slowest 10
-          - part: rest
-            command: |
-              rc=0
-              for p in engine/js avif base css dom extract fonts html layout net netio paint print raster tls12 unorm vp8 webcrypto webgl; do
-                echo "== $p"
-                blood test "pkg/$p" --slowest 3 || rc=1
-              done
-              exit $rc
+          - {part: check}
+          - {part: app, packages: app}
+          - {part: web, packages: engine/web}
+          - {part: js, packages: engine/js}
+          - {part: document, packages: css dom extract html layout paint print}
+          - {part: base, packages: avif base fonts net netio raster tls12 unorm vp8 webcrypto webgl}
     name: Tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -96,4 +88,10 @@ jobs:
       - name: Run
         run: |
           export PATH="$HOME/.blood/bin:$PATH"
-          ${{ matrix.command }}
+          rc=0
+          [ "${{ matrix.part }}" != check ] || blood check || rc=1
+          for p in ${{ matrix.packages }}; do
+            echo "== $p $(date +%T)"
+            blood test "pkg/$p" --slowest 5 || rc=1
+          done
+          exit $rc
