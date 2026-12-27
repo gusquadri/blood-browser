@@ -1,0 +1,168 @@
+namespace fonts
+
+/// Give the database what it asks for, as the loader does. Returns how many times it asked.
+priv fn feed(mut db: FontDb, file: [u8]) -> u64 {
+    let rounds: u64 = 0
+    while rounds < 40 {
+        let asked = db.missing_parts()
+        if asked.is_empty() { return rounds }
+        rounds += 1
+        for a in asked {
+            assert a.size == file.len()
+            let v = std.bytes.Bytes.new()
+            for p in a.parts { v.push_bytes(file[p.0..p.0 + p.1]) }
+            let _ = db.add_parts(a.path, a.parts, .Some(v.into_vec()))
+        }
+    }
+    rounds
+}
+
+/// The bytes of a font with a gap of `gap` bytes in front of its pictures.
+priv fn spread(b: [u8], gap: u64) -> Vec<u8> {
+    let n = rd16(b, 4).to_u64()
+    let (at, len): (u64, u64) = (0, 0)
+    let v = fix(b)
+    for i in 0..n {
+        let r = 12 + i * 16
+        if rd32(b, r) != tag4("sbix") { continue }
+        at = off32(b, r + 8)
+        len = off32(b, r + 12)
+        put32(mut v, r + 8, (b.len() + gap).to_u32())
+    }
+    v.append_copy(Vec.filled(gap, 0xAA))
+    for i in at..at + len { v.push(b[i]) }
+    v
+}
+
+priv fn in_parts(path: str, file: [u8]) -> FontDb {
+    let db = FontDb.new()
+    db.index_file(path, file.len(), 0, file)
+    db.read_in_parts(0, 0.0)
+    db
+}
+
+test "a big file is read in parts, with the same pictures" {
+    let file = spread(FIX_SBIX, 100_000)
+    let whole = FontDb.new()
+    whole.add_file("/e.ttc", file.clone())
+    let db = in_parts("/e.ttc", file)
+    let q = Query { families: ["Fix Bitmap"] }
+    let f = db.select(q, 'A')
+    let o = ShapeOptions { size: 10.0 }
+    let before = db.version
+    let _ = db.shape("A", f, o)
+    assert db.has_pending_fonts() && db.missing().is_empty()
+    assert feed(mut db, file) == 2
+    assert !db.has_pending_fonts() && db.version > before
+    let same = whole.select(q, 'A')
+    assert db.shape("A", f, o).width == whole.shape("A", same, o).width
+    assert db.outline(f, 2).pts.len() == whole.outline(same, 2).pts.len()
+    // The first look at a picture asks for it, and that doesn't change any text.
+    let settled = db.version
+    assert db.bitmap(f, 2, 12.0) is .None
+    assert feed(mut db, file) > 0 && db.version == settled
+    let a = db.bitmap(f, 2, 12.0)
+    assert a is .Some(x) && whole.bitmap(same, 2, 12.0) is .Some(y) && x.png == y.png && x.top == y.top && x.left == y.left
+    assert db.missing_parts().is_empty()
+    // A glyph without a picture is no reason to ask forever.
+    let _ = db.bitmap(f, 0, 12.0)
+    let _ = feed(mut db, file)
+    assert db.bitmap(f, 0, 12.0).is_some() == whole.bitmap(same, 0, 12.0).is_some()
+    assert db.missing_parts().is_empty()
+    // What lies between was never read.
+    for i in FIX_SBIX.len()..FIX_SBIX.len() + 100_000 { assert db.files[0].data[i] == 0 }
+}
+
+test "shaping asks for the pictures it will be painted with" {
+    let file = fix(FIX_SBIX)
+    let db = in_parts("/e.ttf", file)
+    db.read_in_parts(0, 2.0)
+    let f = db.select(Query { families: ["Fix Bitmap"] }, 'A')
+    let _ = db.shape("A", f, ShapeOptions { size: 6.0 })
+    let _ = feed(mut db, file)
+    let run = db.shape("A", f, ShapeOptions { size: 6.0 })
+    let _ = feed(mut db, file)
+    assert db.bitmap(f, run.glyphs[0].id, 12.0) is .Some(_)
+    assert db.missing_parts().is_empty()
+}
+
+test "a file that can't be read in parts is read whole" {
+    let file = fix(FIX_SIMPLE)
+    let db = in_parts("/a.ttf", file)
+    let f = db.select(Query { families: ["Fix Sans"] }, 'A')
+    let o = ShapeOptions { size: 10.0 }
+    let _ = db.shape("A", f, o)
+    let asked = db.missing_parts()
+    assert asked.len() == 1 && !db.add_parts("/a.ttf", asked[0].parts, .None)
+    assert db.missing() == ["/a.ttf"] && db.missing_parts().is_empty()
+    db.add_file("/a.ttf", file.clone())
+    assert db.shape("A", f, o).width == 6.0
+    // Answers that come late or don't fit change nothing.
+    assert !db.add_parts("/a.ttf", asked[0].parts, .Some([1, 2, 3])) && !db.add_parts("/none", [], .Some([]))
+    assert db.shape("A", f, o).width == 6.0
+}
+
+test "a suitcase is read whole, small files and reused ones too" {
+    let v = fix(FIX_SIMPLE)
+    let db = in_parts("/a.dfont", v)
+    let f = db.select(Query { families: ["Fix Sans"] }, 'A')
+    let _ = db.metrics(f, 10.0)
+    let _ = db.shape("A", f, ShapeOptions { size: 10.0 })
+    put32(mut v, 0, 256)
+    let _ = feed(mut db, v)
+    assert db.missing() == ["/a.dfont"]
+    let small = in_parts("/a.ttf", FIX_SIMPLE)
+    small.read_in_parts(FIX_SIMPLE.len(), 1.0)
+    let g = small.select(Query { families: ["Fix Sans"] }, 'A')
+    let _ = small.shape("A", g, ShapeOptions { size: 10.0 })
+    assert small.missing() == ["/a.ttf"] && small.missing_parts().is_empty()
+    let used = in_parts("/a.ttf", FIX_SIMPLE)
+    let _ = used.shape("A", used.select(Query { families: ["Fix Sans"] }, 'A'), ShapeOptions { size: 10.0 })
+    let _ = feed(mut used, FIX_SIMPLE)
+    assert !used.files[0].data.is_empty()
+    let next = FontDb.into_installed(move used)
+    assert next is .Some(n) && n.files[0].data.is_empty() && !n.files[0].partial.on
+}
+
+/// Numbers that look random, the same ones for a seed.
+priv struct Lots { x: u64 }
+
+@overflow(wrap)
+priv fn Lots.below(mut l: Lots, n: u64) -> u64 {
+    l.x = l.x * 6364136223846793005 + 1442695040888963407
+    (l.x >> 33) % n
+}
+
+test "broken files read in parts end the same way as whole ones" (seed: u64) {
+    let rng = Lots { x: seed }
+    let file = spread(FIX_SBIX, 3000)
+    // Tables can point outside of themselves when broken. Only there it matters whether the rest was read.
+    let pictures = seed % 2 == 0
+    let start = if pictures { FIX_SBIX.len() + 3000 } else { 0 }
+    let db = in_parts("/e.ttf", file)
+    let whole = in_parts("/e.ttf", file)
+    whole.read_in_parts(std.u64.MAX, 0.0)
+    for _ in 0..rng.below(12) {
+        let at = start + rng.below(file.len() - start)
+        file[at] = rng.below(256).to_u8()
+    }
+    let q = Query { families: ["Fix Bitmap"] }
+    let (f, g) = (db.select(q, 'A'), whole.select(q, 'A'))
+    let o = ShapeOptions { size: 10.0 }
+    let _ = whole.shape("A", g, o)
+    let _ = db.shape("A", f, o)
+    if !whole.missing().is_empty() { whole.add_file("/e.ttf", file.clone()) }
+    assert feed(mut db, file) < 40
+    if !db.missing().is_empty() { db.add_file("/e.ttf", file.clone()) }
+    let (x, y) = (db.shape("A", f, o).width, whole.shape("A", g, o).width)
+    assert !pictures || x == y
+    for glyph in 0..4u32 {
+        let _ = db.bitmap(f, glyph, 12.0)
+        assert feed(mut db, file) < 40
+        let (a, b) = (db.bitmap(f, glyph, 12.0), whole.bitmap(g, glyph, 12.0))
+        let (c, d) = (db.outline(f, glyph).pts.len(), whole.outline(g, glyph).pts.len())
+        if !pictures { continue }
+        assert a.is_some() == b.is_some() && c == d
+        if a is .Some(x) && b is .Some(y) { assert x.png == y.png && x.ppem == y.ppem }
+    }
+}

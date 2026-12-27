@@ -29,6 +29,13 @@ priv fn print_page(mut page: web.Page, job: Job, until: u64, outline: bool = tru
     }
     let full = page.host.view.tree.page
     page.host.prepare_pictures(base.Rect { x:0.0,y:0.0,w:full.w,h:full.h })
+    // Printing can't stop for the pictures of a font, and wants them in another size than a dense screen.
+    for _i in 0..3 {
+        if !page.host.db.pictures_on_disk() { break }
+        let all = base.Rect { x:0.0,y:0.0,w:full.w,h:full.h }
+        let _ = paint.print_part(page.host.view.tree,page.host.doc,page.host.view.styles,mut page.host.db,page.host.pictures,all,job.print_background,[],false)
+        if !page.host.repaint_for_fonts() { break }
+    }
     let options = print.Options { paper,outline,boxes:move setup.1,title:move title,ranges:job.page_ranges.clone(),header_footer:job.header_footer,background:job.print_background,until }
     page.host.clock.start()
     let bytes = print.pdf(mut page.host.view.tree,page.host.doc,mut page.host.view.styles,mut page.host.db,page.host.pictures,options) catch {

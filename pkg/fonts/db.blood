@@ -11,6 +11,9 @@ priv struct FontFile {
     size: u64 = 0
     mtime: i64 = 0
     data: Vec<u8> = []
+    /// Of a big file only what is used: parts.blood. `whole` when that didn't work.
+    partial: Partial = Partial {}
+    whole: bool = false
     wanted: bool = false
     web: bool = false
     /// Nothing usable in it.
@@ -59,6 +62,9 @@ pub struct FontDb {
     priv listed_on: str = ""
     priv stacks: Vec<Stack>
     priv last_stack: u32
+    /// Bigger files are read in parts, with pictures for text at this scale.
+    priv whole_until: u64 = std.u64.MAX
+    priv scale: f32 = 0.0
     /// Synthesized on demand, never serialized.
     priv last_resort: Option<u32> = .None
     priv words: Vec<CachedRun> = []
@@ -89,18 +95,24 @@ pub fn FontDb.new() -> FontDb {
 pub fn FontDb.add_file(mut db: FontDb, path: str, move bytes: Vec<u8>) {
     if (db.by_path.lookup_str(path)) is .Some(ix) {
         let f = ix.to_u64()
+        drop_bytes(mut db.files[f])
         db.files[f].data = move bytes
         db.files[f].wanted = false
-        db.words.clear()
-        db.version += 1
-        db.files[f].stamp = db.version
-        log_step(mut db, Step { version: db.version, file: .Some(ix) })
         if db.files[f].data.is_empty() { db.files[f].bad = true }
-        for i in 0..db.faces.len() { if db.faces[i].file == ix { db.faces[i].parsed = false } }
+        bytes_came(mut db, ix)
         return
     }
     let ix = db.index_bytes(path, bytes)
     db.files[ix.to_u64()].data = move bytes
+}
+
+/// Text that was shaped without the bytes of a file has to be shaped again.
+priv fn bytes_came(mut db: FontDb, ix: u32) {
+    db.words.clear()
+    db.version += 1
+    db.files[ix].stamp = db.version
+    log_step(mut db, Step { version: db.version, file: .Some(ix) })
+    for i in 0..db.faces.len() { if db.faces[i].file == ix { db.faces[i].parsed = false } }
 }
 
 /// Learn what a file holds without keeping its bytes. For a sample of both
@@ -204,7 +216,7 @@ pub fn FontDb.kept_since(db: FontDb, f: FaceId, version: u64) -> bool {
 /// layout and loading loop. The index version alone cannot say whether
 /// shaping just selected a face whose bytes have not arrived.
 pub fn FontDb.has_pending_fonts(db: FontDb) -> bool {
-    for f in db.files { if f.wanted && !f.web { return true } }
+    for f in db.files { if (f.wanted && !f.web) || !f.partial.faces.is_empty() { return true } }
     for r in db.web {
         if r.scope == db.scope && r.wanted && r.entry.is_none() && !r.failed { return true }
     }
@@ -230,9 +242,15 @@ priv fn db_ready(mut db: FontDb, f: FaceId) -> bool {
     if db.faces[i].parsed { return db.faces[i].font.ok }
     let file = db.faces[i].file.to_u64()
     if db.files[file].data.is_empty() {
-        if !db.files[file].bad { db.files[file].wanted = true }
-        return false
+        if db.files[file].bad { return false }
+        if db.files[file].size <= db.whole_until || db.files[file].whole || db.files[file].web {
+            db.files[file].wanted = true
+            return false
+        }
+        db.files[file].data = std.bytes.Bytes.zeroed(db.files[file].size).into_vec()
+        db.files[file].partial.on = true
     }
+    if !await_face(mut db.files[file], db.faces[i].base) { return false }
     let font = open_font(db.files[file].data, db.faces[i].base)
     let e = db.faces[i].entry
     normalize_axes(db.files[file].data, db.entries[e].info.axes, db.faces[i].coords, mut font)
@@ -460,7 +478,7 @@ pub fn FontDb.into_installed(move db: FontDb) -> Option<FontDb> {
     let left: u64 = 8 * 1024 * 1024
     for f in mut db.files {
         if f.web || f.wanted || f.bad { return .None }
-        if f.data.len() > left { f.data = [] }
+        if f.partial.on || f.data.len() > left { drop_bytes(mut f) }
         left -= f.data.len()
     }
     let clean = FontDb.new()

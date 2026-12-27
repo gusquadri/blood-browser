@@ -1,5 +1,5 @@
 // Exercise discovery, both cold and cached, through the real CLI and I/O thread.
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,17 @@ try {
     console.log(phase, 'color pixels: canvas, DOM', counts);
     if (!counts[0] || !counts[1]) throw Error('missing color glyphs');
     if (!fs.statSync(path.join(tmp, 'blood-browser', 'fonts.idx')).size) throw Error('empty font index');
+  }
+  if (mac) {
+    // The emoji font has 190 MB, nearly all of it pictures that this page doesn't show.
+    const run = spawnSync('/usr/bin/time', ['-l', process.argv[2], 'pdf', '--html', '<p style="font-size:28px">😀</p>'],
+                          {env, timeout: 30000, maxBuffer: 1 << 26});
+    if (run.status !== 0) throw Error(String(run.stderr));
+    const pictures = run.stdout.toString('latin1').split('/Subtype /Image').length - 1;
+    const peak = Number(/(\d+)\s+peak memory footprint/.exec(run.stderr)[1]) / 1e6;
+    console.log('printed pictures', pictures, 'peak MB', peak);
+    if (!pictures) throw Error('missing color glyph in the PDF');
+    if (peak > 100) throw Error('the whole emoji font was read');
   }
 } finally {
   fs.rmSync(tmp, {recursive:true, force:true});

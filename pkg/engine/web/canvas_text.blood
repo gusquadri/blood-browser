@@ -305,7 +305,7 @@ priv fn cv_typeset(mut rt: js.Runtime, r: Ref, value: str, bitmaps: bool) -> Tex
     register_faces(mut rt.host)
     let out = cv_shape(mut rt.host.db,text,t,env,media,bitmaps)
     for _i in 0..3 {
-        if !rt.host.load_missing_fonts() { break }
+        if !fetch_fonts(mut rt.host) { break }
         out = cv_shape(mut rt.host.db,text,t,env,media,bitmaps)
     }
     out

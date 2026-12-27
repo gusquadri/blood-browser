@@ -66,6 +66,7 @@ priv fn shape_uncached(mut db:FontDb,text:str,f:FaceId,o:ShapeOptions,ok:bool) -
             i += n
         }
     }
+    if ok { pictures_ahead(mut db, run) }
     if o.letter_spacing != 0.0 || o.word_spacing != 0.0 { add_spacing(b, o, mut run.glyphs) }
     let w: f32 = 0.0
     for g in run.glyphs { w += g.advance }

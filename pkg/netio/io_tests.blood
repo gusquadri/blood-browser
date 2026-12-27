@@ -1,13 +1,19 @@
 namespace net
 
-test "a file sample reads both ends of the listed file" {
+test "a file sample reads parts of the listed file" {
     provide { std.sys.Host } {
         let file = std.fs_ops.TempFile.create("sample")?
         defer file.remove()
         file.write_all(b"abcdef")?
-        let s = FileSample { size: 6, head: 2, tail: 2 }
-        let bytes = read_local_file(file.path(), .Some(s))?
+        let s = FileSample { size: 6, parts: [(0, 2), (4, 2)] }
+        let bytes = read_local_file(file.path(), .Some(s.clone()))?
         assert bytes.view_of() == b"abef"
+        let outside: Vec<(u64, u64)> = [(6, 1), (5, 2), (7, 0), (1, std.u64.MAX)]
+        for p in outside {
+            assert (try read_local_file(file.path(), .Some(FileSample { size: 6, parts: [p] }))) is .Err(_)
+        }
+        let many = FileSample { size: 6, parts: [(5, 1), (6, 0), (0, 6), (3, 1)] }
+        assert read_local_file(file.path(), .Some(many))?.view_of() == b"fabcdefd"
         file.write_all(b"g")?
         assert (try read_local_file(file.path(), .Some(s))) is .Err(_)
     }

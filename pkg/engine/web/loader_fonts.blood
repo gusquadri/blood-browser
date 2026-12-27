@@ -16,8 +16,11 @@ const FONT_WAIT_NS: u64 = 5_000_000_000
 /// index and leave the large glyph data on disk until layout needs it.
 priv const FONT_HEAD: u64 = 1_048_576
 priv const FONT_TAIL: u64 = 524_288
+/// Bigger files are read in parts, as the text of the page needs them.
+priv const FONT_WHOLE: u64 = 4_194_304
+/// `parts` tells which of `FontState.asked` a read is for.
 @derive(Copy)
-pub struct FontRead { pub ix: u32, pub sampled: bool }
+pub struct FontRead { pub ix: u32, pub sampled: bool = false, pub parts: Option<u32> = .None }
 
 /// At most one reusable system index per worker. ListFonts must verify
 /// *all* source files again before even one entry can be used.
@@ -80,6 +83,8 @@ pub struct FontState {
     priv scan: Option<net.ReqId> = .None
     /// Files being read: path by index, for `Load.FontFile`.
     pub files: Vec<net.FontFile> = []
+    /// The parts of files that were asked for, for `FontRead.parts`.
+    priv asked: Vec<Vec<(u64, u64)>> = []
     /// How many of them haven't come yet.
     pub reading: u32 = 0
     /// Web fonts asked for, for `Load.Font`.
@@ -120,6 +125,7 @@ priv fn finish_font_scan(mut h: Host) {
 /// What the page's options say about the fonts it finds.
 priv fn font_rules(mut db: fonts.FontDb, o: PageOptions) {
     db.set_fixed_family(o.fixed_font)
+    db.read_in_parts(FONT_WHOLE, if o.visuals { o.scale } else { 0.0 })
     if o.identity.on { db.set_catalog(o.identity.fonts, agent_system(o.identity.user_agent)) }
 }
 
@@ -198,14 +204,30 @@ priv fn read_font_file(mut h: Host, ix: u32, sampled: bool = false) {
     h.loads.insert(id.raw, Pending { doc: 0, what: .FontFile(FontRead { ix, sampled }) })
     h.font.reading += 1
     let sample: Option<net.FileSample> = if sampled {
-        .Some(net.FileSample { size: h.font.files[ix].size, head: FONT_HEAD, tail: FONT_TAIL })
+        let size = h.font.files[ix].size
+        .Some(net.FileSample { size, parts: [(0, FONT_HEAD), (size - FONT_TAIL, FONT_TAIL)] })
     } else { .None }
     h.io.send(.ReadFile { id, path: h.font.files[ix].path.clone(), sample })
+}
+
+priv fn read_font_parts(mut h: Host, ix: u32, want: fonts.FileParts) {
+    let id = h.io.local_id()
+    // Nobody waits for the ones of before.
+    if h.font.reading == 0 { h.font.asked.clear() }
+    let read = FontRead { ix, parts: .Some(h.font.asked.len().to_u32()) }
+    h.font.asked.push(want.parts.clone())
+    h.loads.insert(id.raw, Pending { doc: 0, what: .FontFile(read) })
+    h.font.reading += 1
+    h.io.send(.ReadFile { id, path: want.path.clone(), sample: .Some(net.FileSample { size: want.size, parts: want.parts.clone() }) })
 }
 
 pub fn Host.font_file_arrived(mut h: Host, read: FontRead, move bytes: Option<Vec<u8>>) {
     if h.font.reading > 0 { h.font.reading -= 1 }
     let ix = read.ix
+    if read.parts is .Some(k) {
+        let _ = h.db.add_parts(h.font.files[ix].path, h.font.asked[k], bytes)
+        return
+    }
     let data = (move bytes).unwrap_or([])
     if read.sampled || h.font.phase is .Indexing {
         let head = if read.sampled { FONT_HEAD } else { 0 }
@@ -269,15 +291,28 @@ pub fn Host.fonts_ready(mut h: Host) {
 
 /// Get the system files that the last layout found missing. True when it should run again.
 pub fn Host.load_missing_fonts(mut h: Host) -> bool {
+    let before = h.db.version
+    fetch_fonts(mut h) && h.db.version != before
+}
+
+/// The same for what painting found missing, which can be only pictures.
+priv fn fetch_fonts(mut h: Host) -> bool {
     let paths = h.db.missing()
-    if paths.is_empty() { return false }
+    let parts = h.db.missing_parts()
+    if paths.is_empty() && parts.is_empty() { return false }
     h.clock.start()
-    for i in 0..paths.len() {
+    // The first parts of a file tell where the others are.
+    for _round in 0..32 {
         for k in 0..h.font.files.len() {
-            if h.font.files[k].path == paths[i] { read_font_file(mut h, k.to_u32()) }
+            if paths.contains(h.font.files[k].path) { read_font_file(mut h, k.to_u32()) }
+            for p in parts { if p.path == h.font.files[k].path { read_font_parts(mut h, k.to_u32(), p) } }
         }
+        wait_fonts(mut h, false)
+        if h.font.reading > 0 { break }
+        paths = h.db.missing()
+        parts = h.db.missing_parts()
+        if paths.is_empty() && parts.is_empty() { break }
     }
-    wait_fonts(mut h, false)
     h.clock.mark("font files")
     true
 }

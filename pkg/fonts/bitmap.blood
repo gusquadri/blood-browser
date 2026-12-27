@@ -32,28 +32,54 @@ pub fn FontDb.bitmap(mut db: FontDb, id: FaceId, glyph: u32, size: f32) -> Optio
         }
         if best != 0 { return cbdt_png(d, f, record, glyph, best) }
     }
-    let sb = f.tabs.sbix
-    if !has(sb) { return .None }
-    for i in 0..std.num.min(off32(d, sb.at + 4), 1024) {
-        let r = sb.at + off32(d, sb.at + 8 + 4 * i)
-        let px = rd16(d, r)
-        if better_strike(px, best, want) { best = px; record = r }
+    if !has(f.tabs.sbix) { return .None }
+    let p = Picture { sbix: f.tabs.sbix, count: f.n_glyphs, glyph, want }
+    sbix_png(mut db.files[face.file], p)
+}
+
+/// None also when the file is read in parts and the picture isn't there yet: then `missing_parts` has what it needs.
+priv fn sbix_png(mut f: FontFile, p: Picture) -> Option<GlyphBitmap> {
+    match find_sbix(mut f, p) {
+        .Ok(found) => found
+        .Err(_) => { if !f.partial.pictures.contains(p) { f.partial.pictures.push(p) }; .None }
     }
-    if best == 0 { return .None }
-    let g = glyph
+}
+
+priv struct NotRead {}
+
+priv fn find_sbix(mut f: FontFile, pic: Picture) -> Result<Option<GlyphBitmap>, NotRead> {
+    let sb = pic.sbix
+    if !have_part(mut f, sb.at, 1024) { return .Err(NotRead {}) }
+    let strikes = std.num.min(off32(f.data, sb.at + 4), 1024)
+    if !have_part(mut f, sb.at, 8 + 4 * strikes) { return .Err(NotRead {}) }
+    let best: u32 = 0
+    let record: u64 = 0
+    let all = true
+    for i in 0..strikes {
+        let r = sb.at + off32(f.data, sb.at + 8 + 4 * i)
+        if !have_part(mut f, r, 4) { all = false; continue }
+        let px = rd16(f.data, r)
+        if better_strike(px, best, pic.want) { best = px; record = r }
+    }
+    if !all { return .Err(NotRead {}) }
+    if best == 0 { return .Ok(.None) }
+    let g = pic.glyph
     for _ in 0..8 {
-        if g >= f.n_glyphs { return .None }
+        if g >= pic.count { return .Ok(.None) }
         let p = record + 4 + 4 * g.to_u64()
-        let a = record + off32(d, p)
-        let b = record + off32(d, p + 4)
-        if b < a + 8 || b > sb.at + sb.len { return .None }
+        if !have_part(mut f, p, 8) { return .Err(NotRead {}) }
+        let a = record + off32(f.data, p)
+        let b = record + off32(f.data, p + 4)
+        if b < a + 8 || b > sb.at + sb.len || b - a > 16777216 { return .Ok(.None) }
+        if !have_part(mut f, a, b - a) { return .Err(NotRead {}) }
+        let d = f.data.view_of()
         let kind = rd32(d, a + 4)
         if kind == tag4("dupe") { g = rd16(d, a + 8); continue }
-        if kind != tag4("png ") { return .None }
+        if kind != tag4("png ") { return .Ok(.None) }
         let h = std.num.min(rd32(d, a + 28), 65535)
-        return strike_png(d, a + 8, b, best, rdi16(d, a), rdi16(d, a + 2) + h.to_i32())
+        return .Ok(strike_png(d, a + 8, b, best, rdi16(d, a), rdi16(d, a + 2) + h.to_i32()))
     }
-    .None
+    .Ok(.None)
 }
 
 priv fn better_strike(x: u32, old: u32, want: f32) -> bool {

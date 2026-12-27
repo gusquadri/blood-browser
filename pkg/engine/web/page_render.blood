@@ -740,7 +740,7 @@ priv fn paint_bands(mut h: Host, clip: base.Rect, backdrop: base.Color) -> raste
 }
 
 pub fn Host.repaint_for_fonts(mut h: Host) -> bool {
-    if !h.load_missing_fonts() { return false }
+    if !fetch_fonts(mut h) { return false }
     h.paint_cache = paint.Cache.new()
     true
 }

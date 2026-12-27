@@ -1,0 +1,146 @@
+/// Big font files aren't read whole. `FontFile.data` has the size of the file from the start, filled with
+/// zeros, which take no memory until something is written there, and gets the parts that are used at the place
+/// they have in the file. So everything that reads fonts works on such a file as on any other, as long as
+/// `have_part` said yes: `db_ready` asks for the tables of a face, `bitmap` for the pictures it needs.
+///
+/// The emoji font of macOS has 190 MB of pictures, of which a page shows a few. Files of several faces, as
+/// those for Korean and Chinese, keep the outlines of the others on disk.
+namespace fonts
+
+/// Parts of a file that are needed: offset and length each.
+pub struct FileParts { pub path: str, pub size: u64, pub parts: Vec<(u64, u64)> }
+
+/// The state of a file that is read in parts.
+priv struct Partial {
+    on: bool = false
+    /// Length by offset of what `data` has.
+    have: Map<u64, u64> = Map.new()
+    need: Vec<(u64, u64)> = []
+    /// Who waits: offsets of faces, and pictures.
+    faces: Vec<u64> = []
+    pictures: Vec<Picture> = []
+}
+
+@derive(Copy, Eq)
+priv struct Picture { sbix: Tab, count: u32, glyph: u32, want: f32 }
+
+/// How many pictures a layout asks for ahead of painting.
+priv const AHEAD: u64 = 256
+
+/// Report files over `limit` bytes in `missing_parts` instead of `missing`. `scale` is the number of device pixels to a CSS
+/// pixel that text will be painted with, which tells what pictures it needs; 0 when it won't be.
+pub fn FontDb.read_in_parts(mut db: FontDb, limit: u64, scale: f32) {
+    db.whole_until = limit
+    db.scale = scale
+}
+
+/// Whether a part is there. It's asked for if not. Of what is past the end of the file there is nothing to wait for.
+priv fn have_part(mut f: FontFile, at: u64, len: u64) -> bool {
+    if !f.partial.on || at >= f.data.len() { return true }
+    let n = std.num.min(len, f.data.len() - at)
+    if n == 0 || (f.partial.have.lookup(at) ?? 0) >= n { return true }
+    if !f.partial.need.contains((at, n)) { f.partial.need.push((at, n)) }
+    false
+}
+
+/// The directory of the font at `base` and its tables. The pictures of `sbix` are left to `bitmap`.
+priv fn have_face(mut f: FontFile, base: u64) -> bool {
+    if !f.partial.on { return true }
+    let kind = have_part(mut f, 0, 4)
+    if !have_part(mut f, base, 1024) || !kind { return false }
+    let n = off16(f.data, base + 4)
+    if !have_part(mut f, base, 12 + n * 16) { return false }
+    let all = true
+    for i in 0..n {
+        let r = base + 12 + i * 16
+        if rd32(f.data, r) == tag4("sbix") { continue }
+        if !have_part(mut f, off32(f.data, r + 8), off32(f.data, r + 12)) { all = false }
+    }
+    all
+}
+
+/// The same for a face that the page chose: it's also there when the last part comes.
+priv fn await_face(mut f: FontFile, base: u64) -> bool {
+    if have_face(mut f, base) { return true }
+    if !f.partial.faces.contains(base) { f.partial.faces.push(base) }
+    false
+}
+
+/// Drop the bytes, which are asked for again when they're needed.
+priv fn drop_bytes(mut f: FontFile) {
+    f.data = []
+    f.partial = Partial {}
+}
+
+/// What the faces and pictures in use still need of big files. One part can tell where the next is: ask again after
+/// `add_parts` until there's nothing.
+pub fn FontDb.missing_parts(mut db: FontDb) -> Vec<FileParts> {
+    let out: Vec<FileParts> = []
+    for f in mut db.files {
+        if !f.partial.on { continue }
+        for i in 0..f.partial.faces.len() {
+            let base = f.partial.faces[i]
+            let _ = have_face(mut f, base)
+        }
+        let pictures = std.mem.take(mut f.partial.pictures)
+        for p in pictures { let _ = sbix_png(mut f, p) }
+        if !f.partial.need.is_empty() {
+            out.push(FileParts { path: base.own(f.path), size: f.size, parts: std.mem.take(mut f.partial.need) })
+        }
+    }
+    out
+}
+
+/// The bytes of `parts`, one after the other. None when they couldn't be read: the whole file is then asked for.
+/// True when text has to be shaped again.
+pub fn FontDb.add_parts(mut db: FontDb, path: str, parts: Vec<(u64, u64)>, bytes: Option<Vec<u8>>) -> bool {
+    let .Some(ix) = db.by_path.lookup_str(path) else { return false }
+    if !db.files[ix].partial.on { return false }
+    let total: u64 = 0
+    for p in parts { total += p.1 }
+    let good = bytes is .Some(b) && b.len() == total
+    if good && bytes is .Some(b) {
+        let from: u64 = 0
+        for p in parts {
+            if p.0 > db.files[ix].data.len() || p.1 > db.files[ix].data.len() - p.0 { good = false; break }
+            let _ = std.slice.copy_bytes(mut db.files[ix].data[p.0..p.0 + p.1], b[from..from + p.1])
+            if (db.files[ix].partial.have.lookup(p.0) ?? 0) < p.1 { db.files[ix].partial.have.insert(p.0, p.1) }
+            from += p.1
+        }
+    }
+    // The tables of a data-fork suitcase aren't where their directory says.
+    let kind = rd32(db.files[ix].data, 0)
+    let apart = kind == tag4("ttcf") || kind == tag4("OTTO") || kind == tag4("true") || kind == 0x00010000
+    if !good || (db.files[ix].partial.have.contains(0) && !apart) {
+        drop_bytes(mut db.files[ix])
+        db.files[ix].whole = true
+        db.files[ix].wanted = true
+        for i in 0..db.faces.len() { if db.faces[i].file == ix { db.faces[i].parsed = false } }
+        return false
+    }
+    let waiting = std.mem.take(mut db.files[ix].partial.faces)
+    let came = false
+    for at in waiting { if await_face(mut db.files[ix], at) { came = true } }
+    if came { bytes_came(mut db, ix) }
+    came
+}
+
+/// Whether a font in use keeps its pictures on disk.
+pub fn FontDb.pictures_on_disk(db: FontDb) -> bool {
+    for f in db.faces { if f.parsed && db.files[f.file].partial.on && has(f.font.tabs.sbix) { return true } }
+    false
+}
+
+/// Layout knows how big a picture is without it. Ask for those of a line together with everything else, so that
+/// painting doesn't have to stop for them.
+priv fn pictures_ahead(mut db: FontDb, run: Run) {
+    let face = db.faces[run.face.ix]
+    let sbix = face.font.tabs.sbix
+    if db.scale <= 0.0 || !has(sbix) || !db.files[face.file].partial.on { return }
+    let (file, count, want) = (face.file, face.font.n_glyphs, run.size * db.scale * face.size_adjust)
+    for g in run.glyphs {
+        let p = Picture { sbix, count, glyph: g.id, want }
+        if db.files[file].partial.pictures.len() >= AHEAD { return }
+        if g.id != 0 && !db.files[file].partial.pictures.contains(p) { db.files[file].partial.pictures.push(p) }
+    }
+}

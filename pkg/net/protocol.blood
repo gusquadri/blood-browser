@@ -264,9 +264,8 @@ pub enum Event {
     WsClosed { id: ReqId, code: u16, reason: str, clean: bool }
 }
 
-/// Read both ends of a file of the given size, returning the head followed by the tail.
-@derive(Copy)
-pub struct FileSample { pub size: u64, pub head: u64, pub tail: u64 }
+/// Read these parts (offset and length) of a file of the given size, returning them one after the other.
+pub struct FileSample { pub size: u64, pub parts: Vec<(u64, u64)> }
 
 @derive(Eq)
 pub struct FontFile {
