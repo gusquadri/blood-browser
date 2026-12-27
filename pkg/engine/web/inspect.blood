@@ -443,7 +443,7 @@ priv fn tools_jobs(mut rt: js.Runtime) {
 /// Tell clients of an exception that nobody caught and no script prevented.
 pub fn tools_exception(mut rt: js.Runtime, v: js.Value, promise: bool) {
     if !rt.host.tools.on { return }
-    let text = rt.format_uncaught(v)
+    let text = rt.rejection_summary(v)
     let value = rt.root(v)
     let at = rt.host.io.now_ms()
     let doc = rt.host.at
@@ -615,18 +615,82 @@ priv fn tool_native(mut rt: js.Runtime, id: u32, a: js.Args) -> js.Value fails {
         if rt.truthy(rt.arg(a, 0)) { return js.UNDEFINED }
         from = 1
     }
+    let given: Vec<js.Value> = []
+    if said is .Some(t) { given.push(rt.str(t)) }
+    for i in from..std.num.max(from, a.argc) { given.push(rt.arg(a, i)) }
+    if kind is "clear" | "groupEnd" | "assert" && given.is_empty() { given.push(rt.str("console.$kind")) }
+    if kind == "timeStamp" {
+        if !given.is_empty() { let label = rt.to_text(given[0])?; given[0] = rt.str(label) }
+    } else {
+        if CONSOLE_CALLS[id] is "log" | "debug" | "info" | "warn" | "error" | "trace" | "group" | "groupCollapsed" | "assert" { console_convert(mut rt, mut given)? }
+        for v in given { let inside: Vec<js.Value> = []; let left: u32 = 10_000; let _ = console_text(mut rt, v, mut inside, mut left) }
+    }
     // A page that logs in a loop must not fill memory.
     if rt.host.tools.events.len() > 10_000 { return js.UNDEFINED }
     let args: Vec<js.Root> = []
-    if said is .Some(t) { let v = rt.str(t); args.push(rt.root(v)) }
-    for i in from..std.num.max(from, a.argc) { args.push(rt.root(rt.arg(a, i))) }
-    if kind is "clear" | "groupEnd" && args.is_empty() { let v = rt.str("console.$kind"); args.push(rt.root(v)) }
-    if kind == "assert" && args.is_empty() { let v = rt.str("console.assert"); args.push(rt.root(v)) }
+    for v in given { args.push(rt.root(v)) }
     let stack = stack_here(mut rt)
     let at = rt.host.io.now_ms()
     let world = world_key(rt)
     rt.host.tools.events.push(.Console { doc, world, kind, args, stack, at })
     js.UNDEFINED
+}
+
+/// `%d`, `%i`, `%f` and `%s` in a call's first text turn the arguments after it into numbers and texts,
+/// as in Chrome: at once, so that scripts can tell from what their objects are asked for. Putting them
+/// in place is up to who shows the message.
+priv fn console_convert(mut rt: js.Runtime, mut args: Vec<js.Value>) fails { js.Throw } {
+    if args.len() < 2 || !args[0].is_string() { return }
+    // What a `%s` brought may have such marks of its own. Those come first.
+    let texts: Vec<(Vec<u8>, u64)> = [(rt.to_wtf8(args[0]), 0)]
+    let next: u64 = 1
+    while !texts.is_empty() && next < args.len() {
+        let top = texts.len() - 1
+        let i = texts[top].1
+        while i < texts[top].0.len() && texts[top].0[i] != '%' { i += 1 }
+        if i + 1 >= texts[top].0.len() { texts.truncate(top); continue }
+        let mark = texts[top].0[i + 1]
+        let known = mark is 'd' | 'i' | 'f' | 's' | 'c' | 'o' | 'O' | '_' | '%'
+        texts[top].1 = if known { i + 2 } else { i + 1 }
+        if !known || mark == '%' { continue }
+        let v = args[next]
+        if mark is 'd' | 'i' | 'f' { args[next] = if v.is_symbol() { js.NAN } else { rt.parse_number(v, mark != 'f')? } }
+        if mark == 's' {
+            let text = if v.is_symbol() { rt.str(rt.key_text(js.Key { bits: v.bits })) } else { rt.to_string(v)? }
+            args[next] = text
+            texts.push((rt.to_wtf8(text), 0))
+        }
+        next += 1
+    }
+}
+
+/// Chrome also keeps every message as a line of text, made during the call. For that it asks objects for
+/// their tag, arrays for their items, and dates, errors, functions and regular expressions for their
+/// text. The line itself is of no use here, but a script can count the questions. What it throws is
+/// lost. False when the rest of an array isn't looked at, because this gave up.
+priv fn console_text(mut rt: js.Runtime, v: js.Value, mut inside: Vec<js.Value>, mut left: u32) -> bool {
+    if !v.is_object() { return true }
+    match rt.class_of(v) {
+        js.CLASS_PROXY | js.CLASS_STRING | js.CLASS_NUMBER | js.CLASS_BOOLEAN => return true
+        js.CLASS_ARRAY => {
+            if inside.contains(v) { return true }
+            let n = rt.array_len(v.ix())
+            if n > left || inside.len() > 32 { return false }
+            left -= n
+            inside.push(v)
+            let depth = inside.len()
+            defer { inside.truncate(depth - 1) }
+            for i in 0..n {
+                let x = rt.get(v, js.Key.index(i)) catch { js.Throw { .. } => continue }
+                if !console_text(mut rt, x, mut inside, mut left) { return false }
+            }
+            return true
+        }
+        _ => {}
+    }
+    let own_words = rt.class_of(v) is js.CLASS_DATE | js.CLASS_ERROR | js.CLASS_REGEXP || rt.is_callable(v)
+    if !own_words && (try rt.object_text(v)).is_ok() { return true }
+    (try rt.to_text(v)).is_ok()
 }
 
 /// Tell the front process something at once, from inside a script. `kind` and `session` as in

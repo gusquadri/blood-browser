@@ -172,6 +172,26 @@ priv fn builtin(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
     }
 }
 
+/// `Function.prototype.toString`.
+priv fn function_text(mut rt: Runtime, f: Value) -> Value {
+    if rt.class_of(f) == CLASS_FUNCTION {
+        let info = rt.funcs[rt.hidden(f, 0).ix()]
+        return class_source(mut rt, info)
+    }
+    if default_class(rt, f) is .Some(at) {
+        let c = rt.units[at.0].tree.classes[at.1]
+        let text = rt.units[at.0].tree.source.slice(c.from.to_u64(), c.to.to_u64())
+        return rt.str_wtf8(text)
+    }
+    let name = if rt.class_of(f) == CLASS_NATIVE { rt.to_utf8(rt.hidden(f, 1)) } else { "" }
+    for c in name.chars() {
+        if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+            return rt.str("function () { [native code] }")
+        }
+    }
+    rt.str("function $name() { [native code] }")
+}
+
 priv fn object_string(mut rt: Runtime, this: Value) -> Value fails { Throw } {
     if this.is_null() { return rt.str("[object Null]") }
     if this.is_undefined() { return rt.str("[object Undefined]") }
@@ -324,24 +344,7 @@ priv fn function_builtin(mut rt: Runtime, id: u32, a: Args, this: Value, x: Valu
             rt.define_flags(bound, js.sym.NAME, full, CONFIGURABLE)
             bound
         }
-        36 => {
-            if rt.class_of(this) == CLASS_FUNCTION {
-                let info = rt.funcs[rt.hidden(this, 0).ix()]
-                return class_source(mut rt, info)
-            }
-            if default_class(rt, this) is .Some(at) {
-                let c = rt.units[at.0].tree.classes[at.1]
-                let text = rt.units[at.0].tree.source.slice(c.from.to_u64(), c.to.to_u64())
-                return rt.str_wtf8(text)
-            }
-            let name = if rt.class_of(this) == CLASS_NATIVE { rt.to_utf8(rt.hidden(this, 1)) } else { "" }
-            for c in name.chars() {
-                if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
-                    return rt.str("function () { [native code] }")
-                }
-            }
-            rt.str("function $name() { [native code] }")
-        }
+        36 => function_text(mut rt, this)
         37 => ordinary_instance(mut rt, this, x)?
         38 => { fail rt.type_error("Restricted function property") }
         40 => {

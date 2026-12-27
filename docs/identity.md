@@ -73,7 +73,9 @@ An identity changes what pages are told, not what the engine can do.
 
 Servers get the hints beyond the usual three when they ask with `Accept-CH`, and at once with `Critical-CH`. Each tab remembers that for itself; Chrome does for the whole profile.
 
-TLS and HTTP/2 follow Chrome 160 with or without an identity (`pkg/tls12/chrome_tests.blood`).
+TLS, HTTP/2 and the headers of a request follow Chrome 160 with or without an identity (`pkg/tls12/chrome_tests.blood`, `pkg/netio/h2_tests.blood`, `pkg/netio/headers_tests.blood`): their order, their compression, and how urgent each request says it is. `Accept` names JPEG XL, which Blood can't draw. When a server sends one, the picture is asked for again without it.
+
+Console calls and errors are told to the client without running anything of the page: no getter, no trap of a proxy, no `toString`. What Chrome itself asks an object for during the call, for its line of text, is asked for here too.
 
 ## Tests
 

@@ -1,0 +1,44 @@
+namespace app
+
+test "telling a client of a console call or an error runs no code of the page" {
+    let c = device_page(web.Identity {})
+    let p = web.Page.open(net.Handle.offline()?, page_options_of(c.config))
+    defer p.close()
+    p.host.tools.on = true
+    let _ = p.set_content("""
+        <body><script>
+        var calls = 0;
+        const note = { get() { calls++; return 'spied' }, enumerable: true }, traps = {};
+        for (const k of Object.getOwnPropertyNames(Reflect)) traps[k] = (...a) => { calls++; return Reflect[k](...a) };
+        const e = new TypeError('no');
+        for (const k of ['stack', 'message', 'name']) Object.defineProperty(e, k, note);
+        class Named { static get name() { calls++; return 'Spied' } }
+        const list = document.querySelectorAll('body');
+        Object.defineProperty(NodeList.prototype, 'length', note);
+        Object.defineProperty(Map.prototype, 'size', note);
+        console.dir(new Proxy({ a: 1, b: 'two' }, traps));
+        console.dir(new Proxy([1, 2], traps));
+        console.dir(Object.create(new Proxy({}, traps)));
+        console.dir(e);
+        console.dir(new Named());
+        console.dir(list);
+        console.dir(new Map([[1, 2]]));
+        console.log('%d%% of %s', '12.5', 'all');
+        const before = calls;
+        Promise.reject(e);
+        </script>
+        """, "https://example.test/a")
+    p.wait(.Load, 2000)?
+    p.wait(.Delay(25), 1000)?
+    let asked = p.evaluate("[before, calls].join()")?
+    runtime_events(mut c, mut p)
+    assert p.evaluate("[before, calls].join()")? == asked
+    assert c.past.len() == 9
+    assert c.past[0].params.contains("\"description\":\"Proxy(Object)\"") && c.past[0].params.contains("{\"name\":\"b\",\"type\":\"string\",\"value\":\"two\"}")
+    assert c.past[1].params.contains("\"description\":\"Proxy(Array)\"")
+    assert c.past[3].params.contains("TypeError") && !c.past[3].params.contains("spied")
+    assert !c.past[4].params.contains("Spied")
+    assert c.past[5].params.contains("\"description\":\"NodeList(1)\"") && c.past[6].params.contains("\"description\":\"Map(1)\"")
+    assert c.past[7].params.contains("\"value\":12,") && c.past[7].params.contains("\"value\":\"all\"")
+    assert c.past[8].method == "Runtime.exceptionThrown" && !c.past[8].params.contains("spied")
+}

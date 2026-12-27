@@ -429,16 +429,15 @@ pub fn Runtime.describe(mut rt: Runtime, v: Value) -> str {
     "<unprintable exception>"
 }
 
+/// What nobody caught, with the calls it came through. Its `stack` is read without running a getter of
+/// the page's; things that have none are asked for their text, which browsers do too.
 pub fn Runtime.format_uncaught(mut rt: Runtime, v: Value) -> str {
     // No calls after termination, even to the built-in Error.stack getter.
     if rt.terminated {
         let saved = if rt.class_of(v) == CLASS_ERROR { rt.hidden(v, 0) } else { UNDEFINED }
         return if saved.is_string() { rt.to_utf8(saved) } else { rt.describe(v) }
     }
-    if v.is_object() {
-        let s = rt.get(v, js.sym.STACK) ?? UNDEFINED
-        if s.is_string() { return rt.to_utf8(s) }
-    }
+    if v.is_object() && rt.plain_stack(v) is .Some(s) { return s }
     rt.describe(v)
 }
 

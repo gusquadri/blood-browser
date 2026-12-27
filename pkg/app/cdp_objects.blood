@@ -22,12 +22,13 @@ priv fn class_name(mut rt: js.Runtime, v: js.Value) -> str {
     if tag is .Some(t) && t.value.is_string() { return rt.to_utf8(t.value) }
     let o = v
     for _i in 0..100 {
+        if rt.class_of(o) == js.CLASS_PROXY { break }
         let d = rt.get_own(o.ix(), js.sym.CONSTRUCTOR) catch { js.Throw { .. } => return "Object" }
         if d is .Some(x) && x.value.is_object() {
-            let n = rt.get(x.value, js.sym.NAME) ?? js.UNDEFINED
+            let n = rt.plain_data(x.value, js.sym.NAME)
             if n.is_string() && rt.str_len(n) > 0 { return rt.to_utf8(n) }
         }
-        let p = rt.proto_of(o.ix()) catch { js.Throw { .. } => return "Object" }
+        let p = rt.plain_proto(o)
         if !p.is_object() { break }
         o = p
     }
@@ -114,13 +115,25 @@ priv fn remote(mut rt: js.Runtime, v: js.Value, ctx: u32, mut b: Book) -> str {
     if v.is_symbol() { let t = rt.key_text(js.Key { bits: v.bits }); return "{\"type\":\"symbol\",\"description\":${q(t)},\"objectId\":\"$id\"}" }
     let class = shown_class(mut rt, v)
     if rt.is_callable(v) && rt.class_of(v) != js.CLASS_PROXY {
-        let t = rt.to_text(v) ?? "function () { [native code] }"
+        let t = rt.plain_text(v)
         return "{\"type\":\"function\",\"className\":${q(class)},\"description\":${q(t)},\"objectId\":\"$id\"}"
     }
     let sub = subtype_of(rt, v)
     let text = describe(mut rt, v, sub, class)
     let st = if sub == "" { "" } else { ",\"subtype\":\"$sub\"" }
     "{\"type\":\"object\"$st,\"className\":${q(class)},\"description\":${q(text)},\"objectId\":\"$id\"}"
+}
+
+/// How much a list or a container holds. Its own getter may be the page's by now.
+priv fn count_of(mut rt: js.Runtime, v: js.Value) -> Option<u64> {
+    let r = web.unwrap(rt, v)
+    if r.is_none() { return rt.plain_count(v) }
+    let h = web.Handle { ix: r.ix }
+    match web.IFACES[r.cls].name {
+        "NodeList" => .Some(web.NodeList_length(mut rt, h).to_u64())
+        "HTMLCollection" => .Some(web.HTMLCollection_length(mut rt, h).to_u64())
+        _ => .None
+    }
 }
 
 /// The line that stands for an object.
@@ -131,20 +144,11 @@ priv fn describe(mut rt: js.Runtime, v: js.Value, sub: str, class: str) -> str {
             if n.is_some() { return describe_node(rt.host.doc, n) }
             if web.far_node(rt, v) is .Some(far) { describe_node(rt.host.tree_of(far.0), far.1.as_node()) } else { base.own(class) }
         }
-        "array" => {
-            if rt.class_of(v) == js.CLASS_ARRAY { return "$class(${rt.array_len(v.ix())})" }
-            let n = rt.get_str(v, "length") ?? js.UNDEFINED
-            if n.is_number() { "$class(${num(n.as_num())})" } else { base.own(class) }
-        }
         "error" => error_text(mut rt, v, class)
-        "regexp" | "date" => rt.to_text(v) ?? base.own(class)
-        "map" | "set" | "typedarray" | "arraybuffer" | "dataview" => {
-            let n = rt.get_str(v, match sub { "typedarray" => "length", "map" | "set" => "size", _ => "byteLength" }) ?? js.UNDEFINED
-            if n.is_number() { "$class(${num(n.as_num())})" } else { base.own(class) }
-        }
+        "regexp" | "date" => rt.plain_text(v)
+        "array" | "map" | "set" | "typedarray" | "arraybuffer" | "dataview" => if count_of(mut rt, v) is .Some(n) { "$class($n)" } else { base.own(class) }
         "proxy" => {
-            let t = v
-            while rt.class_of(t) == js.CLASS_PROXY { t = rt.hidden(t, 0) }
+            let t = rt.unwrap_proxy(v)
             if t.is_object() { "Proxy(${shown_class(mut rt, t)})" } else { "Proxy" }
         }
         _ => base.own(class)
@@ -156,14 +160,11 @@ priv fn error_text(mut rt: js.Runtime, v: js.Value, class: str) -> str {
     let own = rt.get_own(v.ix(), js.sym.NAME) catch { js.Throw { .. } => .None }
     let name = base.own(class)
     if own is .Some(d) && d.value.is_string() && rt.str_len(d.value) != 0 { name = rt.to_utf8(d.value) }
-    let is_dom = rt.class_of(v) != js.CLASS_ERROR
-    if is_dom { let n = rt.get(v, js.sym.NAME) ?? js.UNDEFINED; if n.is_string() { name = rt.to_utf8(n) } }
-    let m = rt.get(v, js.sym.MESSAGE) ?? js.UNDEFINED
+    if rt.class_of(v) != js.CLASS_ERROR { return rt.error_summary(v) }
+    let m = rt.plain_data(v, js.sym.MESSAGE)
     let message = if m.is_string() { rt.to_utf8(m) } else { "" }
     let head = if message == "" { name } else { "$name: $message" }
-    if is_dom { return head }
-    let s = rt.get(v, js.sym.STACK) ?? js.UNDEFINED
-    let stack = if s.is_string() { rt.to_utf8(s) } else { "" }
+    let stack = rt.plain_stack(v) ?? ""
     let calls = stack.find("\n    at ") ?? {
         // One that a script wrote itself stays as it is.
         return if stack == "" || stack == rt.error_summary(v) { head } else { stack }
@@ -171,17 +172,19 @@ priv fn error_text(mut rt: js.Runtime, v: js.Value, class: str) -> str {
     "$head${stack[calls..]}"
 }
 
-/// The remote object `made` for `v`, with the preview consoles show: a line of what's in it.
+/// The remote object `made` for `v`, with the preview consoles show: a line of what's in it. For a
+/// proxy that's what is in the object behind it, which its traps don't get to know.
 priv fn with_preview(mut rt: js.Runtime, v: js.Value, made: str) -> str {
     if !v.is_object() || rt.is_callable(v) { return base.own(made) }
     let sub = subtype_of(rt, v)
     let props: Vec<str> = []
     let more = false
-    let keys = rt.own_keys(v.ix()) catch { js.Throw { .. } => [] }
+    let inside = rt.unwrap_proxy(v)
+    let keys: Vec<js.Key> = if inside.is_object() { rt.own_keys(inside.ix()) catch { js.Throw { .. } => [] } } else { [] }
     let most: u64 = if sub == "array" { 100 } else { 5 }
     for k in keys {
         if k.is_symbol() { continue }
-        let d = rt.get_own(v.ix(), k) catch { js.Throw { .. } => .None }
+        let d = rt.get_own(inside.ix(), k) catch { js.Throw { .. } => .None }
         let .Some(x) = d else { continue }
         if x.flags & js.ENUMERABLE == 0 { continue }
         if props.len() >= most { more = true; break }

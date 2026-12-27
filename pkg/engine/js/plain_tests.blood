@@ -1,0 +1,75 @@
+namespace js
+
+test "looking at a value runs nothing that a page put in it" {
+    let rt = Runtime.new()?
+    defer rt.close()
+    let e = rt.eval_script("""
+        var calls = 0;
+        var e = new TypeError('no');
+        Object.defineProperty(e, 'stack', { get() { calls++; return 'x' } });
+        e.toString = () => { calls++; return 'x' };
+        e
+        """, "made.js")?
+    assert rt.format_uncaught(e).starts_with("TypeError: no") && rt.format_uncaught(e).contains("made.js")
+    let p = rt.eval_script("var p = new Proxy({ stack: 1, length: 3 }, { get() { calls++ }, getOwnPropertyDescriptor() { calls++ }, getPrototypeOf() { calls++ } }); p", "proxy.js")?
+    assert rt.plain_data(p, js.sym.LENGTH).is_undefined() && rt.plain_stack(p).is_none() && rt.plain_count(p).is_none()
+    let below = rt.eval_script("Object.create(p)", "below.js")?
+    assert rt.plain_data(below, js.sym.LENGTH).is_undefined()
+    let twice = rt.eval_script("new Proxy(p, {})", "twice.js")?
+    let inside = rt.unwrap_proxy(twice)
+    assert rt.plain_data(inside, js.sym.LENGTH) == Value.int(3)
+    let gone = rt.eval_script("var r = Proxy.revocable({}, {}); r.revoke(); r.proxy", "revoked.js")?
+    assert !rt.unwrap_proxy(gone).is_object()
+    assert rt.eval_script("calls", "calls.js")? == Value.int(0)
+}
+
+test "functions, expressions and dates have their own classes' text" {
+    let rt = Runtime.new()?
+    defer rt.close()
+    let _ = rt.eval_script("""
+        var calls = 0, note = () => { calls++; return 'x' };
+        for (const c of [Function, RegExp, Date]) { c.prototype.toString = note; c.prototype[Symbol.toPrimitive] = note }
+        """, "patched.js")?
+    let f = rt.eval_script("(function add(a, b) { return a + b })", "f.js")?
+    assert rt.plain_text(f) == "function add(a, b) { return a + b }"
+    let native = rt.eval_script("parseInt", "native.js")?
+    assert rt.plain_text(native) == "function parseInt() { [native code] }"
+    let r = rt.eval_script("/a\\/b/yig", "r.js")?
+    assert rt.plain_text(r) == "/a\\/b/giy"
+    let d = rt.eval_script("new Date(0)", "d.js")?
+    assert rt.plain_text(d).starts_with("Thu Jan 01 1970 ")
+    let never = rt.eval_script("new Date(NaN)", "never.js")?
+    assert rt.plain_text(never) == "Invalid Date"
+    let o = rt.eval_script("({ toString: note })", "o.js")?
+    assert rt.plain_text(o) == "" && rt.eval_script("calls", "calls.js")? == Value.int(0)
+}
+
+test "containers are counted without their getters" {
+    let rt = Runtime.new()?
+    defer rt.close()
+    let list = rt.eval_script("""
+        var calls = 0, own = { get() { calls++; return 99 } };
+        Object.defineProperty(Map.prototype, 'size', own);
+        Object.defineProperty(Object.getPrototypeOf(Uint8Array.prototype), 'length', own);
+        Object.defineProperty(ArrayBuffer.prototype, 'byteLength', own);
+        [[1, 2, 3], new Map([[1, 2]]), new Set([1, 2]), new Uint16Array(5), new ArrayBuffer(8), new DataView(new ArrayBuffer(9), 2), (function () { return arguments })(1, 2), { length: 4 }]
+        """, "list.js")?
+    let expected: [u64; 7] = [3, 1, 2, 5, 8, 7, 2]
+    for i in 0..expected.len() {
+        let v = rt.get(list, Key.index(i.to_u32()))?
+        assert rt.plain_count(v) == .Some(expected[i])
+    }
+    let other = rt.get(list, Key.index(7))?
+    assert rt.plain_count(other).is_none() && rt.eval_script("calls", "calls.js")? == Value.int(0)
+}
+
+test "consoles read numbers as parseInt and parseFloat do" {
+    let rt = Runtime.new()?
+    defer rt.close()
+    let v = rt.str(" 12.5px")
+    assert rt.parse_number(v, true)?.as_num() == 12.0 && rt.parse_number(v, false)?.as_num() == 12.5
+    let hex = rt.str("0x10")
+    assert rt.parse_number(hex, true)?.as_num() == 0.0
+    let o = rt.eval_script("({ get [Symbol.toStringTag]() { return 'Tag' } })", "tag.js")?
+    assert rt.object_text(o)? == "[object Tag]" && rt.parse_number(o, true)?.as_num() != rt.parse_number(o, true)?.as_num()
+}

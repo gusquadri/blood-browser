@@ -1,0 +1,67 @@
+/// Looking at values from outside a page: consoles, previews, uncaught errors. A page must not find out
+/// that somebody looks, so none of this runs a getter, a proxy's trap or a `toString` of a script.
+namespace js
+
+/// The value of property `key` of `o` or of what it inherits from. A getter's stays unknown, as does
+/// all that is behind a proxy: `undefined`.
+pub fn Runtime.plain_data(mut rt: Runtime, o: Value, key: Key) -> Value { stack_data(mut rt, o, key) }
+
+/// What a proxy stands for, however many there are around it. `null` when it was revoked.
+pub fn Runtime.unwrap_proxy(rt: Runtime, v: Value) -> Value {
+    let o = v
+    while rt.class_of(o) == CLASS_PROXY { o = rt.hidden(o, 0) }
+    o
+}
+
+/// The calls an error was made in, or what a script put in their place.
+pub fn Runtime.plain_stack(mut rt: Runtime, v: Value) -> Option<str> {
+    let s = stack_data(mut rt, v, js.sym.STACK)
+    if !s.is_string() && rt.class_of(v) == CLASS_ERROR { s = rt.hidden(v, 0) }
+    if s.is_string() { .Some(rt.to_utf8(s)) } else { .None }
+}
+
+/// The text of a function, a regular expression or a date, as their own classes put it.
+pub fn Runtime.plain_text(mut rt: Runtime, v: Value) -> str {
+    match rt.class_of(v) {
+        CLASS_DATE => js.date.to_string(rt.hidden(v, 0).as_num(), rt.date_zone)
+        CLASS_REGEXP => {
+            let source = rx_source(mut rt, rt.hidden(v, 0)) ?? EMPTY_STRING
+            let out = "/${rt.to_utf8(source)}/"
+            for i in 0..RX_LETTERS.len() {
+                if rx_has(mut rt, rt.hidden(v, 1), RX_LETTERS.byte(i).to_u32()) { out.push(RX_LETTERS[i..i + 1]) }
+            }
+            out
+        }
+        _ => if rt.is_callable(v) { let t = function_text(mut rt, v); rt.to_utf8(t) } else { "" }
+    }
+}
+
+/// How many elements or bytes a built-in container holds.
+pub fn Runtime.plain_count(mut rt: Runtime, v: Value) -> Option<u64> {
+    match rt.class_of(v) {
+        CLASS_ARRAY => .Some(rt.array_len(v.ix()).to_u64())
+        CLASS_MAP | CLASS_SET => .Some(ordered_size(rt, v).to_u64())
+        CLASS_TYPED_ARRAY => .Some(typed_length(rt, v))
+        CLASS_ARRAY_BUFFER => .Some(buffer_size(rt, v))
+        CLASS_DATA_VIEW => .Some(if view_span(rt, v) is .Some(span) { span.bytes } else { 0 })
+        CLASS_ARGUMENTS | CLASS_PLAIN_ARGUMENTS => {
+            let n = stack_data(mut rt, v, js.sym.LENGTH)
+            if n.is_number() && n.as_num() >= 0.0 && n.as_num() < 4294967296.0 { .Some(n.as_num().to_u64()) } else { .None }
+        }
+        _ => .None
+    }
+}
+
+/// `Object.prototype.toString`, whatever a page has put there. This one asks the object for its tag, so
+/// scripts may run.
+pub fn Runtime.object_text(mut rt: Runtime, v: Value) -> str fails { Throw } {
+    let s = object_string(mut rt, v)?
+    rt.to_utf8(s)
+}
+
+/// `parseInt(v, 10)`, or `parseFloat(v)`.
+pub fn Runtime.parse_number(mut rt: Runtime, v: Value, whole: bool) -> Value fails { Throw } {
+    let s = rt.to_string(v)?
+    let text = numeric_bytes(mut rt, s)
+    Value.num(if whole { js.num.parse_int(text, 10) } else { js.num.parse_float(text) })
+}

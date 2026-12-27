@@ -1,0 +1,48 @@
+namespace web
+
+test "marks in a call's first text convert what follows" {
+    let rt = js.Runtime.new()?
+    defer rt.close()
+    let args: Vec<js.Value> = []
+    for t in ["%d %f %i %s %c%o %% %x %s", "12.7px", "1.5e1z", "8.9", "s", "color: red", "as is", "last", "%d", "7"] { args.push(rt.str(t)) }
+    console_convert(mut rt, mut args)?
+    assert args[1].as_num() == 12.0 && args[2].as_num() == 15.0 && args[3].as_num() == 8.0
+    assert rt.to_utf8(args[4]) == "s" && rt.to_utf8(args[5]) == "color: red" && rt.to_utf8(args[7]) == "last"
+    assert args[9].is_string()
+    // What `%s` brings in has a turn before the rest of the first text.
+    let nested: Vec<js.Value> = []
+    for t in ["%s|%d", "<%s>", "inner", "3.5"] { nested.push(rt.str(t)) }
+    console_convert(mut rt, mut nested)?
+    assert rt.to_utf8(nested[2]) == "inner" && nested[3].as_num() == 3.0
+    let symbols: Vec<js.Value> = [rt.str("%d %s"), rt.eval_script("Symbol('a')", "a.js")?, rt.eval_script("Symbol('b')", "b.js")?]
+    console_convert(mut rt, mut symbols)?
+    assert symbols[1].as_num() != symbols[1].as_num() && rt.to_utf8(symbols[2]) == "Symbol(b)"
+}
+
+test "a console somebody listens to asks a page's objects what Chrome's does" {
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false })
+    defer p.close()
+    p.host.tools.on = true
+    let _ = p.set_content("""
+        <body><script>
+        var hits = 0;
+        const ask = (name, ...args) => { hits = 0; try { console[name](...args) } catch (e) { return 'threw ' + e } return hits };
+        const proxy = new Proxy({}, { get(t, k, r) { hits++; return Reflect.get(t, k, r) } });
+        const tagged = { get [Symbol.toStringTag]() { hits++; return 'x' }, get other() { hits++ } };
+        const func = Object.assign(() => 1, { toString() { hits++; return 'f' } });
+        const error = Object.assign(new Error('m'), { toString() { hits++; return 'e' } });
+        Object.defineProperty(error, 'stack', { get() { hits++ } });
+        const list = [1, tagged, [tagged]];
+        Object.defineProperty(list, 0, { get() { hits++; throw 1 }, enumerable: true });
+        const loop = [tagged]; loop.push(loop);
+        const long = new Array(10001); long[0] = tagged;
+        const bad = { toString() { throw 'no' } };
+        </script>
+        """, "https://example.test/a")
+    p.wait(.Load, 2000)?
+    assert p.evaluate("[proxy, tagged, func, error, list, loop, long, bad].map(x => ask('log', x)).join()")? == "\"0,1,1,1,3,1,0,0\""
+    assert p.evaluate("['dir', 'table', 'groupEnd', 'debug', 'trace'].map(k => ask(k, tagged)).join()")? == "\"1,1,1,1,1\""
+    assert p.evaluate("['%d', '%f', '%s', '%c', '%o', '%%'].map(f => ask('log', f, proxy)).join()")? == "\"3,3,3,0,0,0\""
+    assert p.evaluate("[ask('log', '%s', bad), ask('dir', '%s', bad), ask('assert', false, '%s', bad), ask('assert', true, '%s', bad)].join()")? == "\"threw no,0,threw no,0\""
+    assert p.evaluate("[ask('count', proxy), ask('timeStamp', proxy), ask('assert', false, tagged), ask('assert', true, tagged)].join()")? == "\"3,3,1,0\""
+}
