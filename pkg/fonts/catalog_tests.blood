@@ -1,0 +1,60 @@
+namespace fonts
+
+/// The simple fixture once more, under another name.
+priv fn add_named(mut db: FontDb, name: str) {
+    let i = db.entries[0].info.clone()
+    i.families = [base.own(name)]
+    i.full_name = base.own(name)
+    i.postscript = base.own(name)
+    db_add_entry(mut db, move i, db.entries[0].file, db.entries[0].base)
+}
+
+test "a catalog hides this machine's families and vouches for those on it" {
+    let db = fix_db(FIX_TTC)
+    let q = Query { families: ["Second"] }
+    let second = db.select(q, 'A')
+    assert db.info(second).families[0] == "Second"
+    let version = db.version
+    db.set_catalog(["First", "Segoe UI"], "Windows")
+    assert db.version > version
+    assert catalog_entry(db, "second", 400.0, .Normal, 100.0).is_none()
+    assert catalog_entry(db, "first", 400.0, .Normal, 100.0).is_some()
+    assert db.stack(q).is_empty()
+    db.set_catalog([], "Windows")
+    assert db.select(q, 'A') == second
+}
+
+test "a listed family that isn't here gets a stand-in of its kind" {
+    let db = fix_db(FIX_SIMPLE)
+    add_named(mut db, "Menlo")
+    add_named(mut db, "Georgia")
+    add_named(mut db, "Verdana")
+    db.set_catalog(["Consolas", "Cambria", "Segoe UI", "Arial", "Verdana"], "Windows")
+    let named = ["consolas", "cambria", "segoe ui", "helvetica"]
+    let want = ["Menlo", "Georgia", "Verdana", "Verdana"]
+    for i in 0..4 {
+        let e = catalog_entry(db, named[i], 400.0, .Normal, 100.0) ?? 99u32
+        assert db.entries[e.to_u64()].info.families[0] == want[i]
+    }
+    // Here, but not on the catalog.
+    for n in ["menlo", "georgia", "arimo", "liberation sans", "times"] { assert catalog_entry(db, n, 400.0, .Normal, 100.0).is_none() }
+    // Generic names always resolve.
+    for n in ["serif", "sans-serif", "monospace", "system-ui"] { assert catalog_entry(db, n, 400.0, .Normal, 100.0).is_some() }
+}
+
+test "local() goes by the catalog too" {
+    let db = fix_db(FIX_SIMPLE)
+    add_named(mut db, "Verdana")
+    let rule = db.declare_web(WebFace { family: "Probe" })
+    db.set_catalog(["Verdana", "Segoe UI"], "Windows")
+    assert !db.local_web(rule, "FixSans") && !db.local_web(rule, "Fix Sans")
+    assert db.local_web(rule, "Verdana") && db.local_web(rule, "Segoe UI") && db.local_web(rule, "Segoe UI Bold")
+    assert !db.local_web(rule, "Helvetica Neue")
+}
+
+test "generic families are Chrome's on the catalog's system" {
+    assert catalog_generic("monospace", "macOS")[0] == "menlo"
+    assert catalog_generic("monospace", "Windows")[0] == "courier new"
+    assert catalog_generic("system-ui", "Windows")[0] == "segoe ui"
+    assert catalog_generic("verdana", "Windows").is_empty()
+}

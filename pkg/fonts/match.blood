@@ -198,7 +198,7 @@ pub fn FontDb.web_failed(db: FontDb, id: WebId) -> bool { id.ix.to_u64() >= db.w
 pub fn FontDb.local_web(mut db: FontDb, id: WebId, name: str) -> bool {
     let i = id.ix.to_u64()
     if i >= db.web.len() { return false }
-    if (db.by_full.lookup_str(fold_name(name))) is .Some(e) {
+    if local_entry(db, name) is .Some(e) {
         db.web[i].failed = false
         db.web[i].entry = .Some(e)
         adopt_axes(mut db.web[i].rule, db.entries[e.to_u64()].info)
@@ -225,7 +225,7 @@ priv fn in_ranges(r: Vec<u32>, c: u32) -> bool {
 }
 
 /// The entry of a system family nearest to the query.
-priv fn FontDb.nearest(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
+pub fn FontDb.nearest(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
     let .Some(list) = db.by_family.get_view_str(folded) else { return .None }
     let best: Option<u32> = .None
     let bs: f32 = 0.0
@@ -359,6 +359,7 @@ pub fn FontDb.set_fixed_family(mut db: FontDb, name: str) {
 
 /// The system face for a folded family name, following Chrome's replacements.
 priv fn FontDb.system_entry(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
+    if !db.listed_on.is_empty() { return catalog_entry(db, folded, weight, slant, stretch) }
     if (db.nearest(folded, weight, slant, stretch)) is .Some(e) { return .Some(e) }
     if folded == "monospace" && !db.fixed_family.is_empty() &&
         db.nearest(db.fixed_family,weight,slant,stretch) is .Some(e) { return .Some(e) }
@@ -375,7 +376,8 @@ priv fn FontDb.system_entry(db: FontDb, folded: str, weight: f32, slant: base.Sl
     .None
 }
 
-priv fn FontDb.same_metrics(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
+/// A face of a family with the same widths.
+pub fn FontDb.same_metrics(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
     for row in SAME_METRICS {
         if row[0] == folded || row[1] == folded || row[2] == folded {
             for n in row {

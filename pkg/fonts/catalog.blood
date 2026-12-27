@@ -1,0 +1,112 @@
+/// The families a page finds installed, where they aren't simply those of this machine.
+///
+/// With a catalog, a family that isn't on it doesn't exist for a page, whatever this machine has. One that is on it
+/// always exists: its own file sets it if there is one, else the nearest thing here. Generic families are those Chrome
+/// comes with on the catalog's system. Looking for a font that has some character is still up to this machine.
+namespace fonts
+
+/// Families that are set in type with fixed widths or with serifs, as far as their names don't say so.
+priv const FIXED_WIDTH: [str; 9] = ["consolas", "menlo", "monaco", "courier", "andale", "typewriter", "lucida console", "fixedsys", "terminal"]
+priv const WITH_SERIFS: [str; 31] = [
+    "times", "serif", "georgia", "cambria", "constantia", "garamond", "palatino", "baskerville", "didot", "bodoni", "cochin", "hoefler text"
+    "big caslon", "rockwell", "superclarendon", "charter", "iowan old style", "athelas", "marion", "new york", "book antiqua", "bookman"
+    "century", "sitka", "simsun", "mingliu", "mincho", "batang", "songti", "myungjo", "perpetua"
+]
+priv const FIXED_STAND_INS: [str; 6] = ["menlo", "dejavu sans mono", "liberation mono", "noto sans mono", "cousine", "courier new"]
+priv const SERIF_STAND_INS: [str; 7] = ["georgia", "gelasio", "dejavu serif", "noto serif", "times new roman", "liberation serif", "tinos"]
+priv const SANS_STAND_INS: [str; 8] = ["helvetica neue", "open sans", "noto sans", "verdana", "dejavu sans", "arial", "liberation sans", "arimo"]
+
+/// What pages find installed: `families`, on "Windows", "macOS" or "Linux". No families for those of this machine.
+pub fn FontDb.set_catalog(mut db: FontDb, families: Vec<str>, system: str) {
+    if families.is_empty() && db.listed_on.is_empty() { return }
+    db.listed = Map.new()
+    for f in families { db.listed.insert(fold_name(f), true) }
+    db.listed_on = if families.is_empty() { "" } else { base.own(system) }
+    db_changed(mut db)
+}
+
+/// The families Chrome comes with for a generic name on a system.
+priv fn catalog_generic(folded: str, system: str) -> Vec<str> {
+    if system == "macOS" {
+        match folded {
+            "serif" => { return ["times"] }
+            "sans-serif" => { return ["helvetica"] }
+            "monospace" => { return ["menlo"] }
+            "cursive" => { return ["apple chancery"] }
+            "fantasy" => { return ["papyrus"] }
+            "math" => { return ["stix two math"] }
+            _ => { return generic_names_for(folded, true) }
+        }
+    }
+    if system == "Windows" {
+        match folded {
+            "serif" => { return ["times new roman"] }
+            "sans-serif" => { return ["arial"] }
+            "monospace" => { return ["courier new"] }
+            "cursive" => { return ["comic sans ms"] }
+            "fantasy" => { return ["impact"] }
+            "math" => { return ["cambria math"] }
+            "system-ui" => { return ["segoe ui"] }
+            "emoji" => { return ["segoe ui emoji", "noto color emoji", "apple color emoji"] }
+            _ => { return [] }
+        }
+    }
+    generic_names_for(folded, false)
+}
+
+/// `system_entry` where there is a catalog.
+priv fn catalog_entry(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
+    let generic = catalog_generic(folded, db.listed_on)
+    for g in generic {
+        if (db.nearest(g, weight, slant, stretch)) is .Some(e) { return .Some(e) }
+    }
+    if !generic.is_empty() { return stand_in(db, generic[0], weight, slant, stretch) }
+    if db.listed.contains_str(folded) { return stand_in(db, folded, weight, slant, stretch) }
+    for a in ALTERNATES {
+        if a.0 == folded && db.listed.contains_str(a.1) { return stand_in(db, a.1, weight, slant, stretch) }
+    }
+    .None
+}
+
+/// A family, or what comes nearest to it on this machine.
+priv fn stand_in(db: FontDb, folded: str, weight: f32, slant: base.Slant, stretch: f32) -> Option<u32> {
+    if (db.nearest(folded, weight, slant, stretch)) is .Some(e) { return .Some(e) }
+    if (db.same_metrics(folded, weight, slant, stretch)) is .Some(e) { return .Some(e) }
+    for a in ALTERNATES {
+        if a.0 != folded { continue }
+        if (db.nearest(a.1, weight, slant, stretch)) is .Some(e) { return .Some(e) }
+        if (db.same_metrics(a.1, weight, slant, stretch)) is .Some(e) { return .Some(e) }
+    }
+    let fixed = folded.contains("mono") || folded.contains("code")
+    for n in FIXED_WIDTH { if folded.contains(n) { fixed = true } }
+    if fixed {
+        for n in FIXED_STAND_INS { if (db.nearest(n, weight, slant, stretch)) is .Some(e) { return .Some(e) } }
+    }
+    let serifs = false
+    for n in WITH_SERIFS { if folded.contains(n) && !folded.contains("sans") { serifs = true } }
+    if serifs {
+        for n in SERIF_STAND_INS { if (db.nearest(n, weight, slant, stretch)) is .Some(e) { return .Some(e) } }
+    }
+    for n in SANS_STAND_INS { if (db.nearest(n, weight, slant, stretch)) is .Some(e) { return .Some(e) } }
+    .None
+}
+
+/// The entry for `src: local(name)`. The name is a font's full or PostScript name.
+priv fn local_entry(db: FontDb, name: str) -> Option<u32> {
+    let folded = fold_name(name)
+    let own = db.by_full.lookup_str(folded)
+    if db.listed_on.is_empty() { return own }
+    if own is .Some(e) {
+        for f in db.entries[e.to_u64()].info.families { if db.listed.contains_str(fold_name(f)) { return own } }
+    }
+    // A regular font's full name is mostly that of its family.
+    if db.listed.contains_str(folded) { return stand_in(db, folded, 400.0, .Normal, 100.0) }
+    for style in [" bold", " italic", " regular"] {
+        if !folded.ends_with(style) { continue }
+        let family = folded[..folded.len() - style.len()]
+        if db.listed.contains_str(family) {
+            return stand_in(db, base.own(family), if style == " bold" { 700.0 } else { 400.0 }, if style == " italic" { .Italic } else { .Normal }, 100.0)
+        }
+    }
+    .None
+}
