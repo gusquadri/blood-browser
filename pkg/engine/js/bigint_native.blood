@@ -89,7 +89,7 @@ priv fn big_symbol_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Thro
     let receiver = rt.this(a)
     // Both have [[Construct]] (e.g. as Reflect.construct's newTarget)
     // but their own constructor algorithms reject a defined newTarget.
-    if (id == 20 || id == 30) && !rt.new_target.is_undefined() { fail rt.type_error("Cannot construct this primitive") }
+    if (id == 20 || id == 30) && !rt.new_target.is_undefined() { fail rt.type_error("${if id == 20 { "BigInt" } else { "Symbol" }} is not a constructor") }
     if id == 20 { return to_big(mut rt, arg, true)? }
     if id == 21 || id == 22 {
         let bits = rt.to_index(arg)?

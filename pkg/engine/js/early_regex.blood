@@ -19,6 +19,10 @@ priv fn check_regex(mut p: Parser, r: RegexToken) fails { Bad } {
     }
     let flags = std.text.from_utf8_lossy(name_bytes(p, r.flags))
     js.regexp.check(units, flags) catch {
-        js.regexp.Error { message, .. } => { fail fault(mut p, r.from, "Invalid regular expression: $message") }
+        js.regexp.Error { message, .. } => {
+            if message == "Invalid flags" { fail fault(mut p, r.from, "Invalid regular expression flags") }
+            let source = std.text.from_utf8_lossy(name_bytes(p, r.pattern))
+            fail fault(mut p, r.from, "Invalid regular expression: /$source/$flags: $message")
+        }
     }
 }

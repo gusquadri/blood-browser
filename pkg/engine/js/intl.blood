@@ -232,7 +232,7 @@ priv fn ic_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
         return ic_format_number(mut rt,c,value,UNDEFINED,3)?
     }
     if op == 0 {
-        if rt.new_target.is_undefined() && n != 0 && n != 1 && n != 5 { fail rt.type_error("Constructor requires new") }
+        if rt.new_target.is_undefined() && n != 0 && n != 1 && n != 5 { fail needs_new(mut rt, a) }
         let chain = n <= 1 && rt.new_target.is_undefined()
         let proto = rt.proto_from_new_target(100+n)?
         if n == 9 { return ic_make_locale(mut rt,proto,x,y)? }

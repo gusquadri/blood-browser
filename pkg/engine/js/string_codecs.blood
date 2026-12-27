@@ -46,7 +46,7 @@ priv fn codec_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
     let arg = rt.arg(a, 0)
     let opts = rt.arg(a, 1)
     if id < 2 {
-        if rt.new_target.is_undefined() { fail rt.type_error("Codec requires new") }
+        if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
         let proto = rt.proto_from_new_target(P_OBJECT)?
         if id == 0 { return rt.new_state_object(proto, TEXT_ENCODER, []) }
         let label = if arg.is_undefined() { "utf-8" } else { rt.to_text(arg)? }

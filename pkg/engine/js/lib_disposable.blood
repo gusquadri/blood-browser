@@ -105,7 +105,7 @@ priv fn disposable(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
     let proto = if sync { P_DISPOSABLE_STACK } else { P_ASYNC_DISPOSABLE_STACK }
     let op = id & 7
     if op == 0 {
-        if rt.new_target.is_undefined() { fail rt.type_error("Disposable stack requires new") }
+        if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
         let p = rt.proto_from_new_target(proto)?
         return rt.new_state_object(p, state, [FALSE, UNDEFINED])
     }

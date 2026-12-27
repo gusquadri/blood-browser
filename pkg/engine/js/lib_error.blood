@@ -148,6 +148,12 @@ priv fn kind_text(mut rt: Runtime, v: Value) -> str {
 
 priv fn not_callable(mut rt: Runtime, f: Value) -> Throw { rt.type_error("${kind_text(mut rt, f)} is not a function") }
 priv fn not_constructor(mut rt: Runtime, f: Value) -> Throw { rt.type_error("${value_text(mut rt, f)} is not a constructor") }
+/// A constructor that was called like a function.
+priv fn needs_new(mut rt: Runtime, a: Args) -> Throw {
+    let f = rt.callee(a)
+    let name = if rt.class_of(f) == CLASS_NATIVE { rt.to_utf8(rt.hidden(f, 1)) } else { "" }
+    rt.type_error("Constructor $name requires 'new'")
+}
 priv fn not_prototype(mut rt: Runtime, v: Value) -> Throw { rt.type_error("Object prototype may only be an Object or null: ${value_text(mut rt, v)}") }
 
 /// A variable that was used before its declaration ran.

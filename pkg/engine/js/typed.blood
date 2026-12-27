@@ -204,7 +204,7 @@ priv fn buffer_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } 
     if id == 2 { return o }
     if id == 3 { return Value.bool(rt.class_of(x) is CLASS_TYPED_ARRAY | CLASS_DATA_VIEW) }
     if id < 2 {
-        if rt.new_target.is_undefined() { fail rt.type_error("Buffer requires new") }
+        if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
         let n = rt.to_index(x)?
         let options = rt.arg(a, 1)
         let limit = if options.is_object() { rt.get_str(options, "maxByteLength")? } else { UNDEFINED }
@@ -389,7 +389,8 @@ priv fn decode_element(mut rt: Runtime, kind: u32, raw: u64) -> Value {
 priv fn data_view_call(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
     let x = rt.arg(a, 0)
     if id == 20 {
-        if rt.new_target.is_undefined() || rt.class_of(x) != CLASS_ARRAY_BUFFER { fail rt.type_error("Expected a buffer") }
+        if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
+        if rt.class_of(x) != CLASS_ARRAY_BUFFER { fail rt.type_error("First argument to DataView constructor must be an ArrayBuffer") }
         return view_from_buffer(mut rt, UNDEFINED, x, a, 0, true)?
     }
     let v = rt.this(a)
@@ -469,7 +470,7 @@ priv fn typed_alloc(mut rt: Runtime, proto: Value, kind: u32, length: u64) -> Va
 }
 
 priv fn typed_ctor(mut rt: Runtime, kind: u32, a: Args) -> Value fails { Throw } {
-    if rt.new_target.is_undefined() { fail rt.type_error("Typed arrays require new") }
+    if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
     let x = rt.arg(a, 0)
     let length = if x.is_object() { 0 } else { rt.to_index(x)? }
     let proto = rt.proto_from_new_target(P_INT8_ARRAY + kind)?

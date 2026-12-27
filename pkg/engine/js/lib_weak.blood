@@ -125,7 +125,8 @@ priv fn weak_reference(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw
     let x = rt.arg(a, 0)
     let this = rt.this(a)
     if id == 0 {
-        if rt.new_target.is_undefined() || !weak_key(rt, x) { fail rt.type_error("Invalid WeakRef target") }
+        if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
+        if !weak_key(rt, x) { fail rt.type_error("WeakRef: invalid target") }
         let proto = rt.proto_from_new_target(P_WEAK_REF)?
         let _ = rt.kept.insert(x.bits)
         return make_weak_ref(mut rt, proto, x)
@@ -137,7 +138,8 @@ priv fn weak_reference(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw
         return obj
     }
     if id == 2 {
-        if rt.new_target.is_undefined() || !rt.is_callable(x) { fail rt.type_error("Expected cleanup callback") }
+        if rt.new_target.is_undefined() { fail needs_new(mut rt, a) }
+        if !rt.is_callable(x) { fail rt.type_error("FinalizationRegistry: cleanup must be callable") }
         let proto = rt.proto_from_new_target(P_FINALIZATION_REGISTRY)?
         return rt.new_state_object(proto, STATE_FINALIZATION, [x, UNDEFINED])
     }
