@@ -90,6 +90,19 @@ priv fn gl_values(mut rt: js.Runtime, v: js.Value, mut values: Vec<f64>) fails {
         values.push(rt.to_number(x)?)
     }
 }
+/// The names an identity gives this context, in Chrome's words. `.None` for a parameter that isn't a name.
+priv fn gl_identity(rt: js.Runtime, r: Ref, k: f64, two: bool) -> Option<str> {
+    let d:view Identity = rt.host.o.identity
+    // Chrome answers these two once a script has asked for WEBGL_debug_renderer_info.
+    let named = gl_of(rt,r).objects.lookup(gl_key(255,0)) is .Some(_)
+    if k == 7936.0 { return .Some("WebKit") }
+    if k == 7937.0 { return .Some("WebKit WebGL") }
+    if k == 7938.0 { return .Some(if two { "WebGL 2.0 (OpenGL ES 3.0 Chromium)" } else { "WebGL 1.0 (OpenGL ES 2.0 Chromium)" }) }
+    if k == 35724.0 { return .Some(if two { "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)" } else { "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)" }) }
+    if named && k == 37445.0 { return .Some(if d.gpu_vendor == "" { "Google Inc." } else { d.gpu_vendor.clone() }) }
+    if named && k == 37446.0 { return .Some(d.gpu_renderer.clone()) }
+    .None
+}
 priv fn gl_native(mut rt: js.Runtime, id: u32, a: js.Args) -> js.Value fails { js.Throw } {
     if id == 1006 || id == 1007 {
         let captured = rt.hidden(rt.callee(a),2)
@@ -136,6 +149,10 @@ priv fn gl_native(mut rt: js.Runtime, id: u32, a: js.Args) -> js.Value fails { j
             rt.host.schedule(.Platform,root.ix,0,false)
         }
         return js.UNDEFINED
+    }
+    if name == "getParameter" && !lost && rt.host.o.identity.on && rt.host.o.identity.gpu_renderer != "" {
+        let k = rt.to_number(rt.arg(a,0))?
+        if gl_identity(rt,r,k,settings.two) is .Some(text) { return rt.str(text) }
     }
     if lost && name != "getError" && name != "isContextLost" {
         if name.starts_with("is") { return js.FALSE }

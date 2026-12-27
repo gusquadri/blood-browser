@@ -125,6 +125,8 @@ priv struct CdpConfig {
     /// Chrome shares one, and so do we when started with Chrome's flags.
     private_clients: bool = false
     max_clients: u64 = 256
+    /// Read by `with_identity` into `page.identity`.
+    identity_file: str = ""
     page: CdpPageConfig
 }
 
@@ -153,6 +155,7 @@ priv struct CdpPageConfig {
     allow_origins: Vec<str> = []
     /// Trusted local operator setting, parsed only by `serve --cdp`; never from DevTools.
     memory_limit: u64 = js.PAGE_LIMIT
+    identity: web.Identity = web.Identity {}
 }
 
 priv struct Front {

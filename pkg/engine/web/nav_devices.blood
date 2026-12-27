@@ -112,8 +112,8 @@ pub fn BatteryManager_level() -> f64 { 1.0 }
 pub fn Navigator_get_gamepads() -> Vec<js.Value> { [js.NULL, js.NULL, js.NULL, js.NULL] }
 pub fn Navigator_do_not_track() -> Option<str> { .None }
 /// Of a usual machine, not of this one: the standard wants it coarse so that it tells nothing.
-pub fn Navigator_device_memory() -> f64 { 8.0 }
-pub fn WorkerNavigator_device_memory() -> f64 { Navigator_device_memory() }
+pub fn Navigator_device_memory(rt: js.Runtime) -> f64 { rt.host.o.identity.memory }
+pub fn WorkerNavigator_device_memory(rt: js.Runtime) -> f64 { Navigator_device_memory(rt) }
 pub fn Navigator_scheduling(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_SCHEDULING) }
 pub fn Scheduling_is_input_pending(options: IsInputPendingOptions) -> bool { false }
 
@@ -131,20 +131,3 @@ pub fn DeprecatedStorageQuota_query_usage_and_quota(mut rt: js.Runtime, done: js
 pub fn DeprecatedStorageQuota_request_quota(mut rt: js.Runtime, bytes: u64, done: js.Value, failed: js.Value) {
     if rt.is_callable(done) { win_job(mut rt, 5, [done, js.Value.uint(std.num.min(bytes, STORAGE_BYTES))], 0) }
 }
-
-// -- No plugins and no PDF viewer: the lists are there and empty ------------------------------------
-// `pdfViewerEnabled` false and empty lists go together (the HTML standard, "PDF viewing support"). Chrome has five
-// names for its viewer there: we show no PDF, and pages offer a link instead when told so.
-pub struct Plugin {}
-pub struct MimeType {}
-pub fn NavigatorPlugins_plugins(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_PLUGIN_ARRAY) }
-pub fn NavigatorPlugins_mime_types(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_MIME_TYPE_ARRAY) }
-pub fn PluginArray_refresh() {}
-pub fn PluginArray_length() -> u32 { 0 }
-pub fn PluginArray_item(index: u32) -> Handle { NO_HANDLE }
-pub fn PluginArray_named_item(name: str) -> Handle { NO_HANDLE }
-pub fn PluginArray_named_keys() -> Vec<str> { [] }
-pub fn MimeTypeArray_length() -> u32 { 0 }
-pub fn MimeTypeArray_item(index: u32) -> Handle { NO_HANDLE }
-pub fn MimeTypeArray_named_item(name: str) -> Handle { NO_HANDLE }
-pub fn MimeTypeArray_named_keys() -> Vec<str> { [] }

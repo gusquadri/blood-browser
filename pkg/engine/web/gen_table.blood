@@ -1047,8 +1047,8 @@ pub const IFACES: [web.Iface; 561] = [
     web.Iface { name: "MediaSession", parent: 0, area: 4, from: 33, to: 39, ctor: 0x1a9, ctor_len: 0, flags: 4097, store: 0 },
     web.Iface { name: "MemoryInfo", parent: 0, area: 5, from: 3, to: 6, ctor: 0x1aa, ctor_len: 0, flags: 4096, store: 0 },
     web.Iface { name: "MessageChannel", parent: 0, area: 23, from: 54, to: 56, ctor: 0x1b003e, ctor_len: 0, flags: 6145, store: 104 },
-    web.Iface { name: "MimeType", parent: 0, area: 11, from: 1373, to: 1373, ctor: 0x1ac, ctor_len: 0, flags: 4097, store: 105 },
-    web.Iface { name: "MimeTypeArray", parent: 0, area: 11, from: 1373, to: 1376, ctor: 0x1ad, ctor_len: 0, flags: 5217, store: 0 },
+    web.Iface { name: "MimeType", parent: 0, area: 11, from: 1373, to: 1377, ctor: 0x1ac, ctor_len: 0, flags: 4097, store: 105 },
+    web.Iface { name: "MimeTypeArray", parent: 0, area: 11, from: 1377, to: 1380, ctor: 0x1ad, ctor_len: 0, flags: 5217, store: 0 },
     web.Iface { name: "ModelContext", parent: 0, area: 22, from: 53, to: 56, ctor: 0x1ae, ctor_len: 0, flags: 36865, store: 0 },
     web.Iface { name: "MutationObserver", parent: 0, area: 6, from: 596, to: 599, ctor: 0xa0144, ctor_len: 1, flags: 4097, store: 106 },
     web.Iface { name: "MutationRecord", parent: 0, area: 6, from: 599, to: 608, ctor: 0x1b0, ctor_len: 0, flags: 4097, store: 107 },
@@ -1057,12 +1057,12 @@ pub const IFACES: [web.Iface; 561] = [
     web.Iface { name: "NavigationDestination", parent: 0, area: 12, from: 51, to: 57, ctor: 0x1b3, ctor_len: 0, flags: 4097, store: 110 },
     web.Iface { name: "NavigationPrecommitController", parent: 0, area: 12, from: 57, to: 59, ctor: 0x1b4, ctor_len: 0, flags: 4097, store: 111 },
     web.Iface { name: "NavigationTransition", parent: 0, area: 12, from: 59, to: 64, ctor: 0x1b5, ctor_len: 0, flags: 4097, store: 112 },
-    web.Iface { name: "Navigator", parent: 0, area: 11, from: 1376, to: 1432, ctor: 0x1b6, ctor_len: 0, flags: 4097, store: 0 },
+    web.Iface { name: "Navigator", parent: 0, area: 11, from: 1380, to: 1434, ctor: 0x1b6, ctor_len: 0, flags: 4097, store: 0 },
     web.Iface { name: "NavigatorUAData", parent: 0, area: 22, from: 56, to: 61, ctor: 0x1b7, ctor_len: 0, flags: 6145, store: 0 },
     web.Iface { name: "NodeFilter", parent: 0, area: 6, from: 616, to: 632, ctor: 0x1b8, ctor_len: 0, flags: 4097, store: 0 },
     web.Iface { name: "NodeIterator", parent: 0, area: 6, from: 632, to: 640, ctor: 0x1b9, ctor_len: 0, flags: 4097, store: 113 },
     web.Iface { name: "NodeList", parent: 0, area: 6, from: 640, to: 643, ctor: 0x1ba, ctor_len: 0, flags: 4129, store: 114 },
-    web.Iface { name: "RadioNodeList", parent: 442, area: 11, from: 1432, to: 1433, ctor: 0x1bb, ctor_len: 0, flags: 4129, store: 114 },
+    web.Iface { name: "RadioNodeList", parent: 442, area: 11, from: 1434, to: 1435, ctor: 0x1bb, ctor_len: 0, flags: 4129, store: 114 },
     web.Iface { name: "OfflineAudioContext", parent: 0, area: 20, from: 9, to: 15, ctor: 0x18000e, ctor_len: 3, flags: 4097, store: 115 },
     web.Iface { name: "OffscreenCanvasRenderingContext2D", parent: 0, area: 1, from: 100, to: 174, ctor: 0x1bd, ctor_len: 0, flags: 6145, store: 116 },
     web.Iface { name: "Origin", parent: 0, area: 22, from: 61, to: 65, ctor: 0x1a007b, ctor_len: 0, flags: 6145, store: 117 },
@@ -1081,19 +1081,19 @@ pub const IFACES: [web.Iface; 561] = [
     web.Iface { name: "PerformanceNavigationTiming", parent: 458, area: 14, from: 72, to: 83, ctor: 0x1cb, ctor_len: 0, flags: 4097, store: 119 },
     web.Iface { name: "PerformanceScriptTiming", parent: 448, area: 14, from: 83, to: 83, ctor: 0x1cc, ctor_len: 0, flags: 4097, store: 119 },
     web.Iface { name: "TaskAttributionTiming", parent: 448, area: 14, from: 83, to: 87, ctor: 0x1cd, ctor_len: 0, flags: 4097, store: 119 },
-    web.Iface { name: "VisibilityStateEntry", parent: 448, area: 11, from: 1433, to: 1433, ctor: 0x1ce, ctor_len: 0, flags: 4097, store: 119 },
+    web.Iface { name: "VisibilityStateEntry", parent: 448, area: 11, from: 1435, to: 1435, ctor: 0x1ce, ctor_len: 0, flags: 4097, store: 119 },
     web.Iface { name: "PerformanceNavigation", parent: 0, area: 14, from: 87, to: 94, ctor: 0x1cf, ctor_len: 0, flags: 4097, store: 0 },
     web.Iface { name: "PerformanceObserver", parent: 0, area: 14, from: 94, to: 98, ctor: 0x1200dc, ctor_len: 1, flags: 6145, store: 120 },
     web.Iface { name: "PerformanceObserverEntryList", parent: 0, area: 14, from: 98, to: 101, ctor: 0x1d1, ctor_len: 0, flags: 6145, store: 121 },
     web.Iface { name: "PerformanceServerTiming", parent: 0, area: 14, from: 101, to: 105, ctor: 0x1d2, ctor_len: 0, flags: 6145, store: 122 },
     web.Iface { name: "PerformanceTiming", parent: 0, area: 14, from: 105, to: 127, ctor: 0x1d3, ctor_len: 0, flags: 4097, store: 0 },
     web.Iface { name: "PerformanceTimingConfidence", parent: 0, area: 14, from: 127, to: 127, ctor: 0x1d4, ctor_len: 0, flags: 4096, store: 0 },
-    web.Iface { name: "Permissions", parent: 0, area: 11, from: 1433, to: 1434, ctor: 0x1d5, ctor_len: 0, flags: 6145, store: 0 },
-    web.Iface { name: "Plugin", parent: 0, area: 11, from: 1434, to: 1434, ctor: 0x1d6, ctor_len: 0, flags: 5121, store: 123 },
-    web.Iface { name: "PluginArray", parent: 0, area: 11, from: 1434, to: 1438, ctor: 0x1d7, ctor_len: 0, flags: 5217, store: 0 },
-    web.Iface { name: "PushManager", parent: 0, area: 11, from: 1438, to: 1442, ctor: 0x1d8, ctor_len: 0, flags: 38913, store: 0 },
-    web.Iface { name: "PushSubscription", parent: 0, area: 11, from: 1442, to: 1448, ctor: 0x1d9, ctor_len: 0, flags: 38913, store: 124 },
-    web.Iface { name: "PushSubscriptionOptions", parent: 0, area: 11, from: 1448, to: 1450, ctor: 0x1da, ctor_len: 0, flags: 38913, store: 125 },
+    web.Iface { name: "Permissions", parent: 0, area: 11, from: 1435, to: 1436, ctor: 0x1d5, ctor_len: 0, flags: 6145, store: 0 },
+    web.Iface { name: "Plugin", parent: 0, area: 11, from: 1436, to: 1442, ctor: 0x1d6, ctor_len: 0, flags: 5217, store: 123 },
+    web.Iface { name: "PluginArray", parent: 0, area: 11, from: 1442, to: 1446, ctor: 0x1d7, ctor_len: 0, flags: 5217, store: 0 },
+    web.Iface { name: "PushManager", parent: 0, area: 11, from: 1446, to: 1450, ctor: 0x1d8, ctor_len: 0, flags: 38913, store: 0 },
+    web.Iface { name: "PushSubscription", parent: 0, area: 11, from: 1450, to: 1456, ctor: 0x1d9, ctor_len: 0, flags: 38913, store: 124 },
+    web.Iface { name: "PushSubscriptionOptions", parent: 0, area: 11, from: 1456, to: 1458, ctor: 0x1da, ctor_len: 0, flags: 38913, store: 125 },
     web.Iface { name: "ReadableByteStreamController", parent: 0, area: 16, from: 4, to: 9, ctor: 0x1db, ctor_len: 0, flags: 6145, store: 126 },
     web.Iface { name: "ReadableStream", parent: 0, area: 16, from: 9, to: 17, ctor: 0x140021, ctor_len: 0, flags: 6145, store: 127 },
     web.Iface { name: "ReadableStreamBYOBReader", parent: 0, area: 16, from: 17, to: 21, ctor: 0x14002b, ctor_len: 1, flags: 6145, store: 128 },
@@ -1132,52 +1132,52 @@ pub const IFACES: [web.Iface; 561] = [
     web.Iface { name: "Sanitizer", parent: 0, area: 5, from: 6, to: 15, ctor: 0x90013, ctor_len: 0, flags: 4097, store: 147 },
     web.Iface { name: "Scheduler", parent: 0, area: 22, from: 65, to: 67, ctor: 0x1ff, ctor_len: 0, flags: 6145, store: 148 },
     web.Iface { name: "Scheduling", parent: 0, area: 4, from: 39, to: 40, ctor: 0x200, ctor_len: 0, flags: 4097, store: 0 },
-    web.Iface { name: "Selection", parent: 0, area: 11, from: 1450, to: 1479, ctor: 0x201, ctor_len: 0, flags: 4097, store: 149 },
-    web.Iface { name: "SpeechSynthesisVoice", parent: 0, area: 5, from: 15, to: 15, ctor: 0x202, ctor_len: 0, flags: 4097, store: 0 },
-    web.Iface { name: "Storage", parent: 0, area: 15, from: 120, to: 126, ctor: 0x203, ctor_len: 0, flags: 4161, store: 150 },
+    web.Iface { name: "Selection", parent: 0, area: 11, from: 1458, to: 1487, ctor: 0x201, ctor_len: 0, flags: 4097, store: 149 },
+    web.Iface { name: "SpeechSynthesisVoice", parent: 0, area: 5, from: 15, to: 20, ctor: 0x202, ctor_len: 0, flags: 4097, store: 150 },
+    web.Iface { name: "Storage", parent: 0, area: 15, from: 120, to: 126, ctor: 0x203, ctor_len: 0, flags: 4161, store: 151 },
     web.Iface { name: "StorageManager", parent: 0, area: 15, from: 126, to: 129, ctor: 0x204, ctor_len: 0, flags: 38913, store: 0 },
-    web.Iface { name: "StyleMedia", parent: 0, area: 5, from: 15, to: 17, ctor: 0x205, ctor_len: 0, flags: 4097, store: 0 },
-    web.Iface { name: "StylePropertyMapReadOnly", parent: 0, area: 18, from: 85, to: 93, ctor: 0x206, ctor_len: 0, flags: 6145, store: 151 },
-    web.Iface { name: "StylePropertyMap", parent: 518, area: 18, from: 93, to: 97, ctor: 0x207, ctor_len: 0, flags: 4097, store: 151 },
-    web.Iface { name: "StyleSheet", parent: 0, area: 3, from: 140, to: 147, ctor: 0x208, ctor_len: 0, flags: 4097, store: 152 },
-    web.Iface { name: "CSSStyleSheet", parent: 520, area: 3, from: 147, to: 156, ctor: 0x70138, ctor_len: 0, flags: 4097, store: 152 },
-    web.Iface { name: "StyleSheetList", parent: 0, area: 3, from: 156, to: 158, ctor: 0x20a, ctor_len: 0, flags: 4129, store: 153 },
+    web.Iface { name: "StyleMedia", parent: 0, area: 5, from: 20, to: 22, ctor: 0x205, ctor_len: 0, flags: 4097, store: 0 },
+    web.Iface { name: "StylePropertyMapReadOnly", parent: 0, area: 18, from: 85, to: 93, ctor: 0x206, ctor_len: 0, flags: 6145, store: 152 },
+    web.Iface { name: "StylePropertyMap", parent: 518, area: 18, from: 93, to: 97, ctor: 0x207, ctor_len: 0, flags: 4097, store: 152 },
+    web.Iface { name: "StyleSheet", parent: 0, area: 3, from: 140, to: 147, ctor: 0x208, ctor_len: 0, flags: 4097, store: 153 },
+    web.Iface { name: "CSSStyleSheet", parent: 520, area: 3, from: 147, to: 156, ctor: 0x70138, ctor_len: 0, flags: 4097, store: 153 },
+    web.Iface { name: "StyleSheetList", parent: 0, area: 3, from: 156, to: 158, ctor: 0x20a, ctor_len: 0, flags: 4129, store: 154 },
     web.Iface { name: "SubtleCrypto", parent: 0, area: 2, from: 7, to: 21, ctor: 0x20b, ctor_len: 0, flags: 38913, store: 0 },
-    web.Iface { name: "TextDecoder", parent: 0, area: 8, from: 106, to: 110, ctor: 0xc009c, ctor_len: 0, flags: 6145, store: 154 },
-    web.Iface { name: "TextDecoderStream", parent: 0, area: 8, from: 110, to: 115, ctor: 0xc00a4, ctor_len: 0, flags: 6145, store: 155 },
-    web.Iface { name: "TextEncoder", parent: 0, area: 8, from: 115, to: 118, ctor: 0xc00ab, ctor_len: 0, flags: 6145, store: 156 },
-    web.Iface { name: "TextEncoderStream", parent: 0, area: 8, from: 118, to: 121, ctor: 0xc00b0, ctor_len: 0, flags: 6145, store: 157 },
-    web.Iface { name: "TextMetrics", parent: 0, area: 1, from: 185, to: 197, ctor: 0x210, ctor_len: 0, flags: 6145, store: 158 },
-    web.Iface { name: "TextTrackCueList", parent: 0, area: 11, from: 1479, to: 1481, ctor: 0x211, ctor_len: 0, flags: 4129, store: 159 },
-    web.Iface { name: "TimeRanges", parent: 0, area: 11, from: 1481, to: 1484, ctor: 0x212, ctor_len: 0, flags: 4097, store: 160 },
-    web.Iface { name: "Touch", parent: 0, area: 7, from: 189, to: 204, ctor: 0xb020d, ctor_len: 1, flags: 4097, store: 161 },
-    web.Iface { name: "TouchList", parent: 0, area: 7, from: 204, to: 206, ctor: 0x214, ctor_len: 0, flags: 4129, store: 162 },
-    web.Iface { name: "TransformStream", parent: 0, area: 16, from: 32, to: 34, ctor: 0x140040, ctor_len: 0, flags: 6145, store: 163 },
-    web.Iface { name: "TransformStreamDefaultController", parent: 0, area: 16, from: 34, to: 38, ctor: 0x216, ctor_len: 0, flags: 6145, store: 164 },
-    web.Iface { name: "TreeWalker", parent: 0, area: 6, from: 643, to: 654, ctor: 0x217, ctor_len: 0, flags: 4097, store: 165 },
-    web.Iface { name: "TrustedHTML", parent: 0, area: 12, from: 64, to: 66, ctor: 0x218, ctor_len: 0, flags: 6145, store: 166 },
-    web.Iface { name: "TrustedScript", parent: 0, area: 12, from: 66, to: 68, ctor: 0x219, ctor_len: 0, flags: 6145, store: 167 },
-    web.Iface { name: "TrustedScriptURL", parent: 0, area: 12, from: 68, to: 70, ctor: 0x21a, ctor_len: 0, flags: 6145, store: 168 },
-    web.Iface { name: "TrustedTypePolicy", parent: 0, area: 12, from: 70, to: 74, ctor: 0x21b, ctor_len: 0, flags: 6145, store: 169 },
+    web.Iface { name: "TextDecoder", parent: 0, area: 8, from: 106, to: 110, ctor: 0xc009c, ctor_len: 0, flags: 6145, store: 155 },
+    web.Iface { name: "TextDecoderStream", parent: 0, area: 8, from: 110, to: 115, ctor: 0xc00a4, ctor_len: 0, flags: 6145, store: 156 },
+    web.Iface { name: "TextEncoder", parent: 0, area: 8, from: 115, to: 118, ctor: 0xc00ab, ctor_len: 0, flags: 6145, store: 157 },
+    web.Iface { name: "TextEncoderStream", parent: 0, area: 8, from: 118, to: 121, ctor: 0xc00b0, ctor_len: 0, flags: 6145, store: 158 },
+    web.Iface { name: "TextMetrics", parent: 0, area: 1, from: 185, to: 197, ctor: 0x210, ctor_len: 0, flags: 6145, store: 159 },
+    web.Iface { name: "TextTrackCueList", parent: 0, area: 11, from: 1487, to: 1489, ctor: 0x211, ctor_len: 0, flags: 4129, store: 160 },
+    web.Iface { name: "TimeRanges", parent: 0, area: 11, from: 1489, to: 1492, ctor: 0x212, ctor_len: 0, flags: 4097, store: 161 },
+    web.Iface { name: "Touch", parent: 0, area: 7, from: 189, to: 204, ctor: 0xb020d, ctor_len: 1, flags: 4097, store: 162 },
+    web.Iface { name: "TouchList", parent: 0, area: 7, from: 204, to: 206, ctor: 0x214, ctor_len: 0, flags: 4129, store: 163 },
+    web.Iface { name: "TransformStream", parent: 0, area: 16, from: 32, to: 34, ctor: 0x140040, ctor_len: 0, flags: 6145, store: 164 },
+    web.Iface { name: "TransformStreamDefaultController", parent: 0, area: 16, from: 34, to: 38, ctor: 0x216, ctor_len: 0, flags: 6145, store: 165 },
+    web.Iface { name: "TreeWalker", parent: 0, area: 6, from: 643, to: 654, ctor: 0x217, ctor_len: 0, flags: 4097, store: 166 },
+    web.Iface { name: "TrustedHTML", parent: 0, area: 12, from: 64, to: 66, ctor: 0x218, ctor_len: 0, flags: 6145, store: 167 },
+    web.Iface { name: "TrustedScript", parent: 0, area: 12, from: 66, to: 68, ctor: 0x219, ctor_len: 0, flags: 6145, store: 168 },
+    web.Iface { name: "TrustedScriptURL", parent: 0, area: 12, from: 68, to: 70, ctor: 0x21a, ctor_len: 0, flags: 6145, store: 169 },
+    web.Iface { name: "TrustedTypePolicy", parent: 0, area: 12, from: 70, to: 74, ctor: 0x21b, ctor_len: 0, flags: 6145, store: 170 },
     web.Iface { name: "TrustedTypePolicyFactory", parent: 0, area: 12, from: 74, to: 83, ctor: 0x21c, ctor_len: 0, flags: 6145, store: 0 },
-    web.Iface { name: "URL", parent: 0, area: 19, from: 0, to: 18, ctor: 0x170000, ctor_len: 1, flags: 6145, store: 170 },
-    web.Iface { name: "URLPattern", parent: 0, area: 19, from: 18, to: 29, ctor: 0x17001c, ctor_len: 0, flags: 6145, store: 171 },
-    web.Iface { name: "URLSearchParams", parent: 0, area: 19, from: 29, to: 42, ctor: 0x170031, ctor_len: 0, flags: 6145, store: 172 },
-    web.Iface { name: "UserActivation", parent: 0, area: 11, from: 1484, to: 1486, ctor: 0x220, ctor_len: 0, flags: 4097, store: 0 },
-    web.Iface { name: "ValidityState", parent: 0, area: 11, from: 1486, to: 1497, ctor: 0x221, ctor_len: 0, flags: 4097, store: 173 },
-    web.Iface { name: "VideoPlaybackQuality", parent: 0, area: 11, from: 1497, to: 1501, ctor: 0x222, ctor_len: 0, flags: 4097, store: 174 },
-    web.Iface { name: "ViewTransition", parent: 0, area: 11, from: 1501, to: 1505, ctor: 0x223, ctor_len: 0, flags: 4097, store: 175 },
+    web.Iface { name: "URL", parent: 0, area: 19, from: 0, to: 18, ctor: 0x170000, ctor_len: 1, flags: 6145, store: 171 },
+    web.Iface { name: "URLPattern", parent: 0, area: 19, from: 18, to: 29, ctor: 0x17001c, ctor_len: 0, flags: 6145, store: 172 },
+    web.Iface { name: "URLSearchParams", parent: 0, area: 19, from: 29, to: 42, ctor: 0x170031, ctor_len: 0, flags: 6145, store: 173 },
+    web.Iface { name: "UserActivation", parent: 0, area: 11, from: 1492, to: 1494, ctor: 0x220, ctor_len: 0, flags: 4097, store: 0 },
+    web.Iface { name: "ValidityState", parent: 0, area: 11, from: 1494, to: 1505, ctor: 0x221, ctor_len: 0, flags: 4097, store: 174 },
+    web.Iface { name: "VideoPlaybackQuality", parent: 0, area: 11, from: 1505, to: 1509, ctor: 0x222, ctor_len: 0, flags: 4097, store: 175 },
+    web.Iface { name: "ViewTransition", parent: 0, area: 11, from: 1509, to: 1513, ctor: 0x223, ctor_len: 0, flags: 4097, store: 176 },
     web.Iface { name: "WakeLock", parent: 0, area: 4, from: 40, to: 41, ctor: 0x224, ctor_len: 0, flags: 36865, store: 0 },
     web.Iface { name: "WorkerLocation", parent: 0, area: 23, from: 56, to: 66, ctor: 0x225, ctor_len: 0, flags: 2049, store: 0 },
-    web.Iface { name: "WorkerNavigator", parent: 0, area: 23, from: 66, to: 88, ctor: 0x226, ctor_len: 0, flags: 2049, store: 0 },
+    web.Iface { name: "WorkerNavigator", parent: 0, area: 23, from: 66, to: 86, ctor: 0x226, ctor_len: 0, flags: 2049, store: 0 },
     web.Iface { name: "WorkletPerformance", parent: 0, area: 14, from: 127, to: 127, ctor: 0x227, ctor_len: 0, flags: 0, store: 0 },
-    web.Iface { name: "WritableStream", parent: 0, area: 16, from: 38, to: 42, ctor: 0x14004a, ctor_len: 0, flags: 6145, store: 176 },
-    web.Iface { name: "WritableStreamDefaultController", parent: 0, area: 16, from: 42, to: 44, ctor: 0x229, ctor_len: 0, flags: 6145, store: 177 },
-    web.Iface { name: "WritableStreamDefaultWriter", parent: 0, area: 16, from: 44, to: 51, ctor: 0x140053, ctor_len: 1, flags: 6145, store: 178 },
-    web.Iface { name: "XMLSerializer", parent: 0, area: 11, from: 1505, to: 1506, ctor: 0xf083a, ctor_len: 0, flags: 4097, store: 179 },
-    web.Iface { name: "XPathEvaluator", parent: 0, area: 6, from: 654, to: 657, ctor: 0xa0182, ctor_len: 0, flags: 4097, store: 180 },
-    web.Iface { name: "XPathExpression", parent: 0, area: 6, from: 657, to: 658, ctor: 0x22d, ctor_len: 0, flags: 4097, store: 181 },
-    web.Iface { name: "XPathResult", parent: 0, area: 6, from: 658, to: 677, ctor: 0x22e, ctor_len: 0, flags: 4097, store: 182 },
+    web.Iface { name: "WritableStream", parent: 0, area: 16, from: 38, to: 42, ctor: 0x14004a, ctor_len: 0, flags: 6145, store: 177 },
+    web.Iface { name: "WritableStreamDefaultController", parent: 0, area: 16, from: 42, to: 44, ctor: 0x229, ctor_len: 0, flags: 6145, store: 178 },
+    web.Iface { name: "WritableStreamDefaultWriter", parent: 0, area: 16, from: 44, to: 51, ctor: 0x140053, ctor_len: 1, flags: 6145, store: 179 },
+    web.Iface { name: "XMLSerializer", parent: 0, area: 11, from: 1513, to: 1514, ctor: 0xf0837, ctor_len: 0, flags: 4097, store: 180 },
+    web.Iface { name: "XPathEvaluator", parent: 0, area: 6, from: 654, to: 657, ctor: 0xa0182, ctor_len: 0, flags: 4097, store: 181 },
+    web.Iface { name: "XPathExpression", parent: 0, area: 6, from: 657, to: 658, ctor: 0x22d, ctor_len: 0, flags: 4097, store: 182 },
+    web.Iface { name: "XPathResult", parent: 0, area: 6, from: 658, to: 677, ctor: 0x22e, ctor_len: 0, flags: 4097, store: 183 },
     web.Iface { name: "CSS", parent: 0, area: 3, from: 158, to: 224, ctor: 0x0, ctor_len: 0, flags: 6153, store: 0 },
     web.Iface { name: "console", parent: 0, area: 22, from: 67, to: 89, ctor: 0x0, ctor_len: 0, flags: 6153, store: 0 }
 ]
@@ -2769,6 +2769,7 @@ pub struct Slots {
     pub sanitizer: web.Arena<web.Sanitizer> = web.Arena.new()
     pub scheduler: web.Arena<web.Scheduler> = web.Arena.new()
     pub selection: web.Arena<web.Selection> = web.Arena.new()
+    pub speech_synthesis_voice: web.Arena<web.SpeechSynthesisVoice> = web.Arena.new()
     pub storage: web.Arena<web.Storage> = web.Arena.new()
     pub style_property_map_read_only: web.Arena<web.StylePropertyMapReadOnly> = web.Arena.new()
     pub style_sheet: web.Arena<web.StyleSheet> = web.Arena.new()
@@ -2805,7 +2806,7 @@ pub struct Slots {
 }
 
 pub fn Slots.new() -> Slots {
-    Slots { abort_controller: web.Arena.new(), abstract_range: web.Arena.new(), animation_effect: web.Arena.new(), animation_timeline: web.Arena.new(), audio_buffer: web.Arena.new(), audio_buffer_source_node: web.Arena.new(), audio_destination_node: web.Arena.new(), blob: web.Arena.new(), byte_length_queuing_strategy: web.Arena.new(), css_numeric_array: web.Arena.new(), css_rule: web.Arena.new(), css_rule_list: web.Arena.new(), css_style_declaration: web.Arena.new(), css_style_value: web.Arena.new(), css_transform_component: web.Arena.new(), css_variable_reference_value: web.Arena.new(), cache: web.Arena.new(), canvas_gradient: web.Arena.new(), canvas_pattern: web.Arena.new(), canvas_rendering_context2_d: web.Arena.new(), caret_position: web.Arena.new(), client: web.Arena.new(), clipboard_item: web.Arena.new(), compression_stream: web.Arena.new(), count_queuing_strategy: web.Arena.new(), crypto_key: web.Arena.new(), custom_state_set: web.Arena.new(), dom_exception: web.Arena.new(), dom_implementation: web.Arena.new(), dom_matrix_read_only: web.Arena.new(), dom_parser: web.Arena.new(), dom_point_read_only: web.Arena.new(), dom_quad: web.Arena.new(), dom_rect_list: web.Arena.new(), dom_rect_read_only: web.Arena.new(), dom_string_list: web.Arena.new(), dom_string_map: web.Arena.new(), dom_token_list: web.Arena.new(), data_transfer: web.Arena.new(), data_transfer_item: web.Arena.new(), data_transfer_item_list: web.Arena.new(), decompression_stream: web.Arena.new(), element_internals: web.Arena.new(), event: web.Arena.new(), event_target: web.Arena.new(), abort_signal: web.Arena.new(), animation: web.Arena.new(), broadcast_channel: web.Arena.new(), close_watcher: web.Arena.new(), event_source: web.Arena.new(), file_reader: web.Arena.new(), font_face_set: web.Arena.new(), idb_database: web.Arena.new(), idb_request: web.Arena.new(), idb_transaction: web.Arena.new(), idle_detector: web.Arena.new(), media_query_list: web.Arena.new(), message_port: web.Arena.new(), navigation: web.Arena.new(), navigation_history_entry: web.Arena.new(), notification: web.Arena.new(), offscreen_canvas: web.Arena.new(), permission_status: web.Arena.new(), service_worker: web.Arena.new(), service_worker_registration: web.Arena.new(), shared_worker: web.Arena.new(), speech_synthesis: web.Arena.new(), speech_synthesis_utterance: web.Arena.new(), text_track: web.Arena.new(), text_track_cue: web.Arena.new(), text_track_list: web.Arena.new(), visual_viewport: web.Arena.new(), wake_lock_sentinel: web.Arena.new(), web_socket: web.Arena.new(), worker: web.Arena.new(), xml_http_request: web.Arena.new(), xml_http_request_upload: web.Arena.new(), file_list: web.Arena.new(), file_reader_sync: web.Arena.new(), font_face: web.Arena.new(), form_data: web.Arena.new(), geolocation_coordinates: web.Arena.new(), geolocation_position: web.Arena.new(), geolocation_position_error: web.Arena.new(), html_all_collection: web.Arena.new(), html_collection: web.Arena.new(), headers: web.Arena.new(), idb_cursor: web.Arena.new(), idb_index: web.Arena.new(), idb_key_range: web.Arena.new(), idb_object_store: web.Arena.new(), idb_record: web.Arena.new(), idle_deadline: web.Arena.new(), image_bitmap: web.Arena.new(), image_bitmap_rendering_context: web.Arena.new(), image_data: web.Arena.new(), intersection_observer: web.Arena.new(), intersection_observer_entry: web.Arena.new(), location: web.Arena.new(), lock: web.Arena.new(), media_error: web.Arena.new(), media_list: web.Arena.new(), media_metadata: web.Arena.new(), message_channel: web.Arena.new(), mime_type: web.Arena.new(), mutation_observer: web.Arena.new(), mutation_record: web.Arena.new(), named_node_map: web.Arena.new(), navigation_activation: web.Arena.new(), navigation_destination: web.Arena.new(), navigation_precommit_controller: web.Arena.new(), navigation_transition: web.Arena.new(), node_iterator: web.Arena.new(), node_list: web.Arena.new(), offline_audio_context: web.Arena.new(), offscreen_canvas_rendering_context2_d: web.Arena.new(), origin: web.Arena.new(), path2_d: web.Arena.new(), performance_entry: web.Arena.new(), performance_observer: web.Arena.new(), performance_observer_entry_list: web.Arena.new(), performance_server_timing: web.Arena.new(), plugin: web.Arena.new(), push_subscription: web.Arena.new(), push_subscription_options: web.Arena.new(), readable_byte_stream_controller: web.Arena.new(), readable_stream: web.Arena.new(), readable_stream_byob_reader: web.Arena.new(), readable_stream_byob_request: web.Arena.new(), readable_stream_default_controller: web.Arena.new(), readable_stream_default_reader: web.Arena.new(), reporting_observer: web.Arena.new(), request: web.Arena.new(), resize_observer: web.Arena.new(), resize_observer_entry: web.Arena.new(), resize_observer_size: web.Arena.new(), response: web.Arena.new(), svg_angle: web.Arena.new(), svg_animated_length: web.Arena.new(), svg_animated_rect: web.Arena.new(), svg_animated_string: web.Arena.new(), svg_length: web.Arena.new(), svg_length_list: web.Arena.new(), svg_number: web.Arena.new(), svg_preserve_aspect_ratio: web.Arena.new(), svg_transform: web.Arena.new(), sanitizer: web.Arena.new(), scheduler: web.Arena.new(), selection: web.Arena.new(), storage: web.Arena.new(), style_property_map_read_only: web.Arena.new(), style_sheet: web.Arena.new(), style_sheet_list: web.Arena.new(), text_decoder: web.Arena.new(), text_decoder_stream: web.Arena.new(), text_encoder: web.Arena.new(), text_encoder_stream: web.Arena.new(), text_metrics: web.Arena.new(), text_track_cue_list: web.Arena.new(), time_ranges: web.Arena.new(), touch: web.Arena.new(), touch_list: web.Arena.new(), transform_stream: web.Arena.new(), transform_stream_default_controller: web.Arena.new(), tree_walker: web.Arena.new(), trusted_html: web.Arena.new(), trusted_script: web.Arena.new(), trusted_script_url: web.Arena.new(), trusted_type_policy: web.Arena.new(), url: web.Arena.new(), url_pattern: web.Arena.new(), url_search_params: web.Arena.new(), validity_state: web.Arena.new(), video_playback_quality: web.Arena.new(), view_transition: web.Arena.new(), writable_stream: web.Arena.new(), writable_stream_default_controller: web.Arena.new(), writable_stream_default_writer: web.Arena.new(), xml_serializer: web.Arena.new(), x_path_evaluator: web.Arena.new(), x_path_expression: web.Arena.new(), x_path_result: web.Arena.new() }
+    Slots { abort_controller: web.Arena.new(), abstract_range: web.Arena.new(), animation_effect: web.Arena.new(), animation_timeline: web.Arena.new(), audio_buffer: web.Arena.new(), audio_buffer_source_node: web.Arena.new(), audio_destination_node: web.Arena.new(), blob: web.Arena.new(), byte_length_queuing_strategy: web.Arena.new(), css_numeric_array: web.Arena.new(), css_rule: web.Arena.new(), css_rule_list: web.Arena.new(), css_style_declaration: web.Arena.new(), css_style_value: web.Arena.new(), css_transform_component: web.Arena.new(), css_variable_reference_value: web.Arena.new(), cache: web.Arena.new(), canvas_gradient: web.Arena.new(), canvas_pattern: web.Arena.new(), canvas_rendering_context2_d: web.Arena.new(), caret_position: web.Arena.new(), client: web.Arena.new(), clipboard_item: web.Arena.new(), compression_stream: web.Arena.new(), count_queuing_strategy: web.Arena.new(), crypto_key: web.Arena.new(), custom_state_set: web.Arena.new(), dom_exception: web.Arena.new(), dom_implementation: web.Arena.new(), dom_matrix_read_only: web.Arena.new(), dom_parser: web.Arena.new(), dom_point_read_only: web.Arena.new(), dom_quad: web.Arena.new(), dom_rect_list: web.Arena.new(), dom_rect_read_only: web.Arena.new(), dom_string_list: web.Arena.new(), dom_string_map: web.Arena.new(), dom_token_list: web.Arena.new(), data_transfer: web.Arena.new(), data_transfer_item: web.Arena.new(), data_transfer_item_list: web.Arena.new(), decompression_stream: web.Arena.new(), element_internals: web.Arena.new(), event: web.Arena.new(), event_target: web.Arena.new(), abort_signal: web.Arena.new(), animation: web.Arena.new(), broadcast_channel: web.Arena.new(), close_watcher: web.Arena.new(), event_source: web.Arena.new(), file_reader: web.Arena.new(), font_face_set: web.Arena.new(), idb_database: web.Arena.new(), idb_request: web.Arena.new(), idb_transaction: web.Arena.new(), idle_detector: web.Arena.new(), media_query_list: web.Arena.new(), message_port: web.Arena.new(), navigation: web.Arena.new(), navigation_history_entry: web.Arena.new(), notification: web.Arena.new(), offscreen_canvas: web.Arena.new(), permission_status: web.Arena.new(), service_worker: web.Arena.new(), service_worker_registration: web.Arena.new(), shared_worker: web.Arena.new(), speech_synthesis: web.Arena.new(), speech_synthesis_utterance: web.Arena.new(), text_track: web.Arena.new(), text_track_cue: web.Arena.new(), text_track_list: web.Arena.new(), visual_viewport: web.Arena.new(), wake_lock_sentinel: web.Arena.new(), web_socket: web.Arena.new(), worker: web.Arena.new(), xml_http_request: web.Arena.new(), xml_http_request_upload: web.Arena.new(), file_list: web.Arena.new(), file_reader_sync: web.Arena.new(), font_face: web.Arena.new(), form_data: web.Arena.new(), geolocation_coordinates: web.Arena.new(), geolocation_position: web.Arena.new(), geolocation_position_error: web.Arena.new(), html_all_collection: web.Arena.new(), html_collection: web.Arena.new(), headers: web.Arena.new(), idb_cursor: web.Arena.new(), idb_index: web.Arena.new(), idb_key_range: web.Arena.new(), idb_object_store: web.Arena.new(), idb_record: web.Arena.new(), idle_deadline: web.Arena.new(), image_bitmap: web.Arena.new(), image_bitmap_rendering_context: web.Arena.new(), image_data: web.Arena.new(), intersection_observer: web.Arena.new(), intersection_observer_entry: web.Arena.new(), location: web.Arena.new(), lock: web.Arena.new(), media_error: web.Arena.new(), media_list: web.Arena.new(), media_metadata: web.Arena.new(), message_channel: web.Arena.new(), mime_type: web.Arena.new(), mutation_observer: web.Arena.new(), mutation_record: web.Arena.new(), named_node_map: web.Arena.new(), navigation_activation: web.Arena.new(), navigation_destination: web.Arena.new(), navigation_precommit_controller: web.Arena.new(), navigation_transition: web.Arena.new(), node_iterator: web.Arena.new(), node_list: web.Arena.new(), offline_audio_context: web.Arena.new(), offscreen_canvas_rendering_context2_d: web.Arena.new(), origin: web.Arena.new(), path2_d: web.Arena.new(), performance_entry: web.Arena.new(), performance_observer: web.Arena.new(), performance_observer_entry_list: web.Arena.new(), performance_server_timing: web.Arena.new(), plugin: web.Arena.new(), push_subscription: web.Arena.new(), push_subscription_options: web.Arena.new(), readable_byte_stream_controller: web.Arena.new(), readable_stream: web.Arena.new(), readable_stream_byob_reader: web.Arena.new(), readable_stream_byob_request: web.Arena.new(), readable_stream_default_controller: web.Arena.new(), readable_stream_default_reader: web.Arena.new(), reporting_observer: web.Arena.new(), request: web.Arena.new(), resize_observer: web.Arena.new(), resize_observer_entry: web.Arena.new(), resize_observer_size: web.Arena.new(), response: web.Arena.new(), svg_angle: web.Arena.new(), svg_animated_length: web.Arena.new(), svg_animated_rect: web.Arena.new(), svg_animated_string: web.Arena.new(), svg_length: web.Arena.new(), svg_length_list: web.Arena.new(), svg_number: web.Arena.new(), svg_preserve_aspect_ratio: web.Arena.new(), svg_transform: web.Arena.new(), sanitizer: web.Arena.new(), scheduler: web.Arena.new(), selection: web.Arena.new(), speech_synthesis_voice: web.Arena.new(), storage: web.Arena.new(), style_property_map_read_only: web.Arena.new(), style_sheet: web.Arena.new(), style_sheet_list: web.Arena.new(), text_decoder: web.Arena.new(), text_decoder_stream: web.Arena.new(), text_encoder: web.Arena.new(), text_encoder_stream: web.Arena.new(), text_metrics: web.Arena.new(), text_track_cue_list: web.Arena.new(), time_ranges: web.Arena.new(), touch: web.Arena.new(), touch_list: web.Arena.new(), transform_stream: web.Arena.new(), transform_stream_default_controller: web.Arena.new(), tree_walker: web.Arena.new(), trusted_html: web.Arena.new(), trusted_script: web.Arena.new(), trusted_script_url: web.Arena.new(), trusted_type_policy: web.Arena.new(), url: web.Arena.new(), url_pattern: web.Arena.new(), url_search_params: web.Arena.new(), validity_state: web.Arena.new(), video_playback_quality: web.Arena.new(), view_transition: web.Arena.new(), writable_stream: web.Arena.new(), writable_stream_default_controller: web.Arena.new(), writable_stream_default_writer: web.Arena.new(), xml_serializer: web.Arena.new(), x_path_evaluator: web.Arena.new(), x_path_expression: web.Arena.new(), x_path_result: web.Arena.new() }
 }
 
 /// Trade every arena with another heap's, except where neither ever held anything, which is most: a call
@@ -2960,6 +2961,7 @@ pub fn Slots.trade(mut a: Slots, mut b: Slots) {
     if a.sanitizer.at.len() | b.sanitizer.at.len() != 0 { std.mem.swap(mut a.sanitizer, mut b.sanitizer) }
     if a.scheduler.at.len() | b.scheduler.at.len() != 0 { std.mem.swap(mut a.scheduler, mut b.scheduler) }
     if a.selection.at.len() | b.selection.at.len() != 0 { std.mem.swap(mut a.selection, mut b.selection) }
+    if a.speech_synthesis_voice.at.len() | b.speech_synthesis_voice.at.len() != 0 { std.mem.swap(mut a.speech_synthesis_voice, mut b.speech_synthesis_voice) }
     if a.storage.at.len() | b.storage.at.len() != 0 { std.mem.swap(mut a.storage, mut b.storage) }
     if a.style_property_map_read_only.at.len() | b.style_property_map_read_only.at.len() != 0 { std.mem.swap(mut a.style_property_map_read_only, mut b.style_property_map_read_only) }
     if a.style_sheet.at.len() | b.style_sheet.at.len() != 0 { std.mem.swap(mut a.style_sheet, mut b.style_sheet) }
@@ -5230,6 +5232,21 @@ pub fn wrap_selection(mut rt: js.Runtime, s: web.Handle) -> js.Value {
     js.Value.object(made)
 }
 
+/// Keep `x` as a new object of SpeechSynthesisVoice (or of a derived interface: `wrap` follows `cls`).
+pub fn add_speech_synthesis_voice(mut rt: js.Runtime, move x: web.SpeechSynthesisVoice) -> web.Handle { rt.host.slots.speech_synthesis_voice.add(move x, CLS_SPEECH_SYNTHESIS_VOICE) }
+
+/// The JavaScript object for a SpeechSynthesisVoice, made on first use. `null` for `NO_HANDLE`.
+@inline
+pub fn wrap_speech_synthesis_voice(mut rt: js.Runtime, s: web.Handle) -> js.Value {
+    if s.is_none() { return js.NULL }
+    let o = rt.host.slots.speech_synthesis_voice.obj[s.ix]
+    if o != web.NO_OBJ { return if rt.worlds { web.seen_by_world(mut rt, o) } else { js.Value.object(o) } }
+    let cls = rt.host.slots.speech_synthesis_voice.cls[s.ix]
+    let made = web.bind.new_wrapper(mut rt, cls, s.ix)
+    rt.host.slots.speech_synthesis_voice.obj[s.ix] = made
+    js.Value.object(made)
+}
+
 /// Keep `x` as a new object of Storage (or of a derived interface: `wrap` follows `cls`).
 pub fn add_storage(mut rt: js.Runtime, move x: web.Storage) -> web.Handle { rt.host.slots.storage.add(move x, CLS_STORAGE) }
 
@@ -5877,39 +5894,40 @@ pub fn slot_wrap(mut rt: js.Runtime, store: u8, s: web.Handle) -> js.Value {
         147 => wrap_sanitizer(mut rt, s)
         148 => wrap_scheduler(mut rt, s)
         149 => wrap_selection(mut rt, s)
-        150 => wrap_storage(mut rt, s)
-        151 => wrap_style_property_map_read_only(mut rt, s)
-        152 => wrap_style_sheet(mut rt, s)
-        153 => wrap_style_sheet_list(mut rt, s)
-        154 => wrap_text_decoder(mut rt, s)
-        155 => wrap_text_decoder_stream(mut rt, s)
-        156 => wrap_text_encoder(mut rt, s)
-        157 => wrap_text_encoder_stream(mut rt, s)
-        158 => wrap_text_metrics(mut rt, s)
-        159 => wrap_text_track_cue_list(mut rt, s)
-        160 => wrap_time_ranges(mut rt, s)
-        161 => wrap_touch(mut rt, s)
-        162 => wrap_touch_list(mut rt, s)
-        163 => wrap_transform_stream(mut rt, s)
-        164 => wrap_transform_stream_default_controller(mut rt, s)
-        165 => wrap_tree_walker(mut rt, s)
-        166 => wrap_trusted_html(mut rt, s)
-        167 => wrap_trusted_script(mut rt, s)
-        168 => wrap_trusted_script_url(mut rt, s)
-        169 => wrap_trusted_type_policy(mut rt, s)
-        170 => wrap_url(mut rt, s)
-        171 => wrap_url_pattern(mut rt, s)
-        172 => wrap_url_search_params(mut rt, s)
-        173 => wrap_validity_state(mut rt, s)
-        174 => wrap_video_playback_quality(mut rt, s)
-        175 => wrap_view_transition(mut rt, s)
-        176 => wrap_writable_stream(mut rt, s)
-        177 => wrap_writable_stream_default_controller(mut rt, s)
-        178 => wrap_writable_stream_default_writer(mut rt, s)
-        179 => wrap_xml_serializer(mut rt, s)
-        180 => wrap_x_path_evaluator(mut rt, s)
-        181 => wrap_x_path_expression(mut rt, s)
-        182 => wrap_x_path_result(mut rt, s)
+        150 => wrap_speech_synthesis_voice(mut rt, s)
+        151 => wrap_storage(mut rt, s)
+        152 => wrap_style_property_map_read_only(mut rt, s)
+        153 => wrap_style_sheet(mut rt, s)
+        154 => wrap_style_sheet_list(mut rt, s)
+        155 => wrap_text_decoder(mut rt, s)
+        156 => wrap_text_decoder_stream(mut rt, s)
+        157 => wrap_text_encoder(mut rt, s)
+        158 => wrap_text_encoder_stream(mut rt, s)
+        159 => wrap_text_metrics(mut rt, s)
+        160 => wrap_text_track_cue_list(mut rt, s)
+        161 => wrap_time_ranges(mut rt, s)
+        162 => wrap_touch(mut rt, s)
+        163 => wrap_touch_list(mut rt, s)
+        164 => wrap_transform_stream(mut rt, s)
+        165 => wrap_transform_stream_default_controller(mut rt, s)
+        166 => wrap_tree_walker(mut rt, s)
+        167 => wrap_trusted_html(mut rt, s)
+        168 => wrap_trusted_script(mut rt, s)
+        169 => wrap_trusted_script_url(mut rt, s)
+        170 => wrap_trusted_type_policy(mut rt, s)
+        171 => wrap_url(mut rt, s)
+        172 => wrap_url_pattern(mut rt, s)
+        173 => wrap_url_search_params(mut rt, s)
+        174 => wrap_validity_state(mut rt, s)
+        175 => wrap_video_playback_quality(mut rt, s)
+        176 => wrap_view_transition(mut rt, s)
+        177 => wrap_writable_stream(mut rt, s)
+        178 => wrap_writable_stream_default_controller(mut rt, s)
+        179 => wrap_writable_stream_default_writer(mut rt, s)
+        180 => wrap_xml_serializer(mut rt, s)
+        181 => wrap_x_path_evaluator(mut rt, s)
+        182 => wrap_x_path_expression(mut rt, s)
+        183 => wrap_x_path_result(mut rt, s)
         _ => js.NULL
     }
 }
@@ -6513,134 +6531,138 @@ pub fn slot_bind(mut rt: js.Runtime, store: u8, ix: u32, cls: u16, obj: u32) {
             rt.host.slots.selection.obj[ix] = obj
         }
         150 => {
+            rt.host.slots.speech_synthesis_voice.cls[ix] = cls
+            rt.host.slots.speech_synthesis_voice.obj[ix] = obj
+        }
+        151 => {
             rt.host.slots.storage.cls[ix] = cls
             rt.host.slots.storage.obj[ix] = obj
         }
-        151 => {
+        152 => {
             rt.host.slots.style_property_map_read_only.cls[ix] = cls
             rt.host.slots.style_property_map_read_only.obj[ix] = obj
         }
-        152 => {
+        153 => {
             rt.host.slots.style_sheet.cls[ix] = cls
             rt.host.slots.style_sheet.obj[ix] = obj
         }
-        153 => {
+        154 => {
             rt.host.slots.style_sheet_list.cls[ix] = cls
             rt.host.slots.style_sheet_list.obj[ix] = obj
         }
-        154 => {
+        155 => {
             rt.host.slots.text_decoder.cls[ix] = cls
             rt.host.slots.text_decoder.obj[ix] = obj
         }
-        155 => {
+        156 => {
             rt.host.slots.text_decoder_stream.cls[ix] = cls
             rt.host.slots.text_decoder_stream.obj[ix] = obj
         }
-        156 => {
+        157 => {
             rt.host.slots.text_encoder.cls[ix] = cls
             rt.host.slots.text_encoder.obj[ix] = obj
         }
-        157 => {
+        158 => {
             rt.host.slots.text_encoder_stream.cls[ix] = cls
             rt.host.slots.text_encoder_stream.obj[ix] = obj
         }
-        158 => {
+        159 => {
             rt.host.slots.text_metrics.cls[ix] = cls
             rt.host.slots.text_metrics.obj[ix] = obj
         }
-        159 => {
+        160 => {
             rt.host.slots.text_track_cue_list.cls[ix] = cls
             rt.host.slots.text_track_cue_list.obj[ix] = obj
         }
-        160 => {
+        161 => {
             rt.host.slots.time_ranges.cls[ix] = cls
             rt.host.slots.time_ranges.obj[ix] = obj
         }
-        161 => {
+        162 => {
             rt.host.slots.touch.cls[ix] = cls
             rt.host.slots.touch.obj[ix] = obj
         }
-        162 => {
+        163 => {
             rt.host.slots.touch_list.cls[ix] = cls
             rt.host.slots.touch_list.obj[ix] = obj
         }
-        163 => {
+        164 => {
             rt.host.slots.transform_stream.cls[ix] = cls
             rt.host.slots.transform_stream.obj[ix] = obj
         }
-        164 => {
+        165 => {
             rt.host.slots.transform_stream_default_controller.cls[ix] = cls
             rt.host.slots.transform_stream_default_controller.obj[ix] = obj
         }
-        165 => {
+        166 => {
             rt.host.slots.tree_walker.cls[ix] = cls
             rt.host.slots.tree_walker.obj[ix] = obj
         }
-        166 => {
+        167 => {
             rt.host.slots.trusted_html.cls[ix] = cls
             rt.host.slots.trusted_html.obj[ix] = obj
         }
-        167 => {
+        168 => {
             rt.host.slots.trusted_script.cls[ix] = cls
             rt.host.slots.trusted_script.obj[ix] = obj
         }
-        168 => {
+        169 => {
             rt.host.slots.trusted_script_url.cls[ix] = cls
             rt.host.slots.trusted_script_url.obj[ix] = obj
         }
-        169 => {
+        170 => {
             rt.host.slots.trusted_type_policy.cls[ix] = cls
             rt.host.slots.trusted_type_policy.obj[ix] = obj
         }
-        170 => {
+        171 => {
             rt.host.slots.url.cls[ix] = cls
             rt.host.slots.url.obj[ix] = obj
         }
-        171 => {
+        172 => {
             rt.host.slots.url_pattern.cls[ix] = cls
             rt.host.slots.url_pattern.obj[ix] = obj
         }
-        172 => {
+        173 => {
             rt.host.slots.url_search_params.cls[ix] = cls
             rt.host.slots.url_search_params.obj[ix] = obj
         }
-        173 => {
+        174 => {
             rt.host.slots.validity_state.cls[ix] = cls
             rt.host.slots.validity_state.obj[ix] = obj
         }
-        174 => {
+        175 => {
             rt.host.slots.video_playback_quality.cls[ix] = cls
             rt.host.slots.video_playback_quality.obj[ix] = obj
         }
-        175 => {
+        176 => {
             rt.host.slots.view_transition.cls[ix] = cls
             rt.host.slots.view_transition.obj[ix] = obj
         }
-        176 => {
+        177 => {
             rt.host.slots.writable_stream.cls[ix] = cls
             rt.host.slots.writable_stream.obj[ix] = obj
         }
-        177 => {
+        178 => {
             rt.host.slots.writable_stream_default_controller.cls[ix] = cls
             rt.host.slots.writable_stream_default_controller.obj[ix] = obj
         }
-        178 => {
+        179 => {
             rt.host.slots.writable_stream_default_writer.cls[ix] = cls
             rt.host.slots.writable_stream_default_writer.obj[ix] = obj
         }
-        179 => {
+        180 => {
             rt.host.slots.xml_serializer.cls[ix] = cls
             rt.host.slots.xml_serializer.obj[ix] = obj
         }
-        180 => {
+        181 => {
             rt.host.slots.x_path_evaluator.cls[ix] = cls
             rt.host.slots.x_path_evaluator.obj[ix] = obj
         }
-        181 => {
+        182 => {
             rt.host.slots.x_path_expression.cls[ix] = cls
             rt.host.slots.x_path_expression.obj[ix] = obj
         }
-        182 => {
+        183 => {
             rt.host.slots.x_path_result.cls[ix] = cls
             rt.host.slots.x_path_result.obj[ix] = obj
         }
@@ -7249,134 +7271,138 @@ pub fn slot_object(mut rt: js.Runtime, store: u8, ix: u32, cls: u16) -> js.Value
             wrap_selection(mut rt, web.Handle { ix })
         }
         150 => {
+            rt.host.slots.speech_synthesis_voice.cls[ix] = cls
+            wrap_speech_synthesis_voice(mut rt, web.Handle { ix })
+        }
+        151 => {
             rt.host.slots.storage.cls[ix] = cls
             wrap_storage(mut rt, web.Handle { ix })
         }
-        151 => {
+        152 => {
             rt.host.slots.style_property_map_read_only.cls[ix] = cls
             wrap_style_property_map_read_only(mut rt, web.Handle { ix })
         }
-        152 => {
+        153 => {
             rt.host.slots.style_sheet.cls[ix] = cls
             wrap_style_sheet(mut rt, web.Handle { ix })
         }
-        153 => {
+        154 => {
             rt.host.slots.style_sheet_list.cls[ix] = cls
             wrap_style_sheet_list(mut rt, web.Handle { ix })
         }
-        154 => {
+        155 => {
             rt.host.slots.text_decoder.cls[ix] = cls
             wrap_text_decoder(mut rt, web.Handle { ix })
         }
-        155 => {
+        156 => {
             rt.host.slots.text_decoder_stream.cls[ix] = cls
             wrap_text_decoder_stream(mut rt, web.Handle { ix })
         }
-        156 => {
+        157 => {
             rt.host.slots.text_encoder.cls[ix] = cls
             wrap_text_encoder(mut rt, web.Handle { ix })
         }
-        157 => {
+        158 => {
             rt.host.slots.text_encoder_stream.cls[ix] = cls
             wrap_text_encoder_stream(mut rt, web.Handle { ix })
         }
-        158 => {
+        159 => {
             rt.host.slots.text_metrics.cls[ix] = cls
             wrap_text_metrics(mut rt, web.Handle { ix })
         }
-        159 => {
+        160 => {
             rt.host.slots.text_track_cue_list.cls[ix] = cls
             wrap_text_track_cue_list(mut rt, web.Handle { ix })
         }
-        160 => {
+        161 => {
             rt.host.slots.time_ranges.cls[ix] = cls
             wrap_time_ranges(mut rt, web.Handle { ix })
         }
-        161 => {
+        162 => {
             rt.host.slots.touch.cls[ix] = cls
             wrap_touch(mut rt, web.Handle { ix })
         }
-        162 => {
+        163 => {
             rt.host.slots.touch_list.cls[ix] = cls
             wrap_touch_list(mut rt, web.Handle { ix })
         }
-        163 => {
+        164 => {
             rt.host.slots.transform_stream.cls[ix] = cls
             wrap_transform_stream(mut rt, web.Handle { ix })
         }
-        164 => {
+        165 => {
             rt.host.slots.transform_stream_default_controller.cls[ix] = cls
             wrap_transform_stream_default_controller(mut rt, web.Handle { ix })
         }
-        165 => {
+        166 => {
             rt.host.slots.tree_walker.cls[ix] = cls
             wrap_tree_walker(mut rt, web.Handle { ix })
         }
-        166 => {
+        167 => {
             rt.host.slots.trusted_html.cls[ix] = cls
             wrap_trusted_html(mut rt, web.Handle { ix })
         }
-        167 => {
+        168 => {
             rt.host.slots.trusted_script.cls[ix] = cls
             wrap_trusted_script(mut rt, web.Handle { ix })
         }
-        168 => {
+        169 => {
             rt.host.slots.trusted_script_url.cls[ix] = cls
             wrap_trusted_script_url(mut rt, web.Handle { ix })
         }
-        169 => {
+        170 => {
             rt.host.slots.trusted_type_policy.cls[ix] = cls
             wrap_trusted_type_policy(mut rt, web.Handle { ix })
         }
-        170 => {
+        171 => {
             rt.host.slots.url.cls[ix] = cls
             wrap_url(mut rt, web.Handle { ix })
         }
-        171 => {
+        172 => {
             rt.host.slots.url_pattern.cls[ix] = cls
             wrap_url_pattern(mut rt, web.Handle { ix })
         }
-        172 => {
+        173 => {
             rt.host.slots.url_search_params.cls[ix] = cls
             wrap_url_search_params(mut rt, web.Handle { ix })
         }
-        173 => {
+        174 => {
             rt.host.slots.validity_state.cls[ix] = cls
             wrap_validity_state(mut rt, web.Handle { ix })
         }
-        174 => {
+        175 => {
             rt.host.slots.video_playback_quality.cls[ix] = cls
             wrap_video_playback_quality(mut rt, web.Handle { ix })
         }
-        175 => {
+        176 => {
             rt.host.slots.view_transition.cls[ix] = cls
             wrap_view_transition(mut rt, web.Handle { ix })
         }
-        176 => {
+        177 => {
             rt.host.slots.writable_stream.cls[ix] = cls
             wrap_writable_stream(mut rt, web.Handle { ix })
         }
-        177 => {
+        178 => {
             rt.host.slots.writable_stream_default_controller.cls[ix] = cls
             wrap_writable_stream_default_controller(mut rt, web.Handle { ix })
         }
-        178 => {
+        179 => {
             rt.host.slots.writable_stream_default_writer.cls[ix] = cls
             wrap_writable_stream_default_writer(mut rt, web.Handle { ix })
         }
-        179 => {
+        180 => {
             rt.host.slots.xml_serializer.cls[ix] = cls
             wrap_xml_serializer(mut rt, web.Handle { ix })
         }
-        180 => {
+        181 => {
             rt.host.slots.x_path_evaluator.cls[ix] = cls
             wrap_x_path_evaluator(mut rt, web.Handle { ix })
         }
-        181 => {
+        182 => {
             rt.host.slots.x_path_expression.cls[ix] = cls
             wrap_x_path_expression(mut rt, web.Handle { ix })
         }
-        182 => {
+        183 => {
             rt.host.slots.x_path_result.cls[ix] = cls
             wrap_x_path_result(mut rt, web.Handle { ix })
         }
@@ -7536,39 +7562,40 @@ pub fn slot_free(mut h: web.Host, store: u8, ix: u32) {
         147 => h.slots.sanitizer.drop_at(ix, web.Sanitizer {})
         148 => h.slots.scheduler.drop_at(ix, web.Scheduler {})
         149 => h.slots.selection.drop_at(ix, web.Selection {})
-        150 => h.slots.storage.drop_at(ix, web.Storage {})
-        151 => h.slots.style_property_map_read_only.drop_at(ix, web.StylePropertyMapReadOnly {})
-        152 => h.slots.style_sheet.drop_at(ix, web.StyleSheet {})
-        153 => h.slots.style_sheet_list.drop_at(ix, web.StyleSheetList {})
-        154 => h.slots.text_decoder.drop_at(ix, web.TextDecoder {})
-        155 => h.slots.text_decoder_stream.drop_at(ix, web.TextDecoderStream {})
-        156 => h.slots.text_encoder.drop_at(ix, web.TextEncoder {})
-        157 => h.slots.text_encoder_stream.drop_at(ix, web.TextEncoderStream {})
-        158 => h.slots.text_metrics.drop_at(ix, web.TextMetrics {})
-        159 => h.slots.text_track_cue_list.drop_at(ix, web.TextTrackCueList {})
-        160 => h.slots.time_ranges.drop_at(ix, web.TimeRanges {})
-        161 => h.slots.touch.drop_at(ix, web.Touch {})
-        162 => h.slots.touch_list.drop_at(ix, web.TouchList {})
-        163 => h.slots.transform_stream.drop_at(ix, web.TransformStream {})
-        164 => h.slots.transform_stream_default_controller.drop_at(ix, web.TransformStreamDefaultController {})
-        165 => h.slots.tree_walker.drop_at(ix, web.TreeWalker {})
-        166 => h.slots.trusted_html.drop_at(ix, web.TrustedHTML {})
-        167 => h.slots.trusted_script.drop_at(ix, web.TrustedScript {})
-        168 => h.slots.trusted_script_url.drop_at(ix, web.TrustedScriptURL {})
-        169 => h.slots.trusted_type_policy.drop_at(ix, web.TrustedTypePolicy {})
-        170 => h.slots.url.drop_at(ix, web.URL {})
-        171 => h.slots.url_pattern.drop_at(ix, web.URLPattern {})
-        172 => h.slots.url_search_params.drop_at(ix, web.URLSearchParams {})
-        173 => h.slots.validity_state.drop_at(ix, web.ValidityState {})
-        174 => h.slots.video_playback_quality.drop_at(ix, web.VideoPlaybackQuality {})
-        175 => h.slots.view_transition.drop_at(ix, web.ViewTransition {})
-        176 => h.slots.writable_stream.drop_at(ix, web.WritableStream {})
-        177 => h.slots.writable_stream_default_controller.drop_at(ix, web.WritableStreamDefaultController {})
-        178 => h.slots.writable_stream_default_writer.drop_at(ix, web.WritableStreamDefaultWriter {})
-        179 => h.slots.xml_serializer.drop_at(ix, web.XMLSerializer {})
-        180 => h.slots.x_path_evaluator.drop_at(ix, web.XPathEvaluator {})
-        181 => h.slots.x_path_expression.drop_at(ix, web.XPathExpression {})
-        182 => h.slots.x_path_result.drop_at(ix, web.XPathResult {})
+        150 => h.slots.speech_synthesis_voice.drop_at(ix, web.SpeechSynthesisVoice {})
+        151 => h.slots.storage.drop_at(ix, web.Storage {})
+        152 => h.slots.style_property_map_read_only.drop_at(ix, web.StylePropertyMapReadOnly {})
+        153 => h.slots.style_sheet.drop_at(ix, web.StyleSheet {})
+        154 => h.slots.style_sheet_list.drop_at(ix, web.StyleSheetList {})
+        155 => h.slots.text_decoder.drop_at(ix, web.TextDecoder {})
+        156 => h.slots.text_decoder_stream.drop_at(ix, web.TextDecoderStream {})
+        157 => h.slots.text_encoder.drop_at(ix, web.TextEncoder {})
+        158 => h.slots.text_encoder_stream.drop_at(ix, web.TextEncoderStream {})
+        159 => h.slots.text_metrics.drop_at(ix, web.TextMetrics {})
+        160 => h.slots.text_track_cue_list.drop_at(ix, web.TextTrackCueList {})
+        161 => h.slots.time_ranges.drop_at(ix, web.TimeRanges {})
+        162 => h.slots.touch.drop_at(ix, web.Touch {})
+        163 => h.slots.touch_list.drop_at(ix, web.TouchList {})
+        164 => h.slots.transform_stream.drop_at(ix, web.TransformStream {})
+        165 => h.slots.transform_stream_default_controller.drop_at(ix, web.TransformStreamDefaultController {})
+        166 => h.slots.tree_walker.drop_at(ix, web.TreeWalker {})
+        167 => h.slots.trusted_html.drop_at(ix, web.TrustedHTML {})
+        168 => h.slots.trusted_script.drop_at(ix, web.TrustedScript {})
+        169 => h.slots.trusted_script_url.drop_at(ix, web.TrustedScriptURL {})
+        170 => h.slots.trusted_type_policy.drop_at(ix, web.TrustedTypePolicy {})
+        171 => h.slots.url.drop_at(ix, web.URL {})
+        172 => h.slots.url_pattern.drop_at(ix, web.URLPattern {})
+        173 => h.slots.url_search_params.drop_at(ix, web.URLSearchParams {})
+        174 => h.slots.validity_state.drop_at(ix, web.ValidityState {})
+        175 => h.slots.video_playback_quality.drop_at(ix, web.VideoPlaybackQuality {})
+        176 => h.slots.view_transition.drop_at(ix, web.ViewTransition {})
+        177 => h.slots.writable_stream.drop_at(ix, web.WritableStream {})
+        178 => h.slots.writable_stream_default_controller.drop_at(ix, web.WritableStreamDefaultController {})
+        179 => h.slots.writable_stream_default_writer.drop_at(ix, web.WritableStreamDefaultWriter {})
+        180 => h.slots.xml_serializer.drop_at(ix, web.XMLSerializer {})
+        181 => h.slots.x_path_evaluator.drop_at(ix, web.XPathEvaluator {})
+        182 => h.slots.x_path_expression.drop_at(ix, web.XPathExpression {})
+        183 => h.slots.x_path_result.drop_at(ix, web.XPathResult {})
         _ => {}
     }
 }
@@ -7725,39 +7752,40 @@ pub fn slot_born(h: web.Host, store: u8, ix: u32) -> u64 {
         147 => h.slots.sanitizer.born[ix]
         148 => h.slots.scheduler.born[ix]
         149 => h.slots.selection.born[ix]
-        150 => h.slots.storage.born[ix]
-        151 => h.slots.style_property_map_read_only.born[ix]
-        152 => h.slots.style_sheet.born[ix]
-        153 => h.slots.style_sheet_list.born[ix]
-        154 => h.slots.text_decoder.born[ix]
-        155 => h.slots.text_decoder_stream.born[ix]
-        156 => h.slots.text_encoder.born[ix]
-        157 => h.slots.text_encoder_stream.born[ix]
-        158 => h.slots.text_metrics.born[ix]
-        159 => h.slots.text_track_cue_list.born[ix]
-        160 => h.slots.time_ranges.born[ix]
-        161 => h.slots.touch.born[ix]
-        162 => h.slots.touch_list.born[ix]
-        163 => h.slots.transform_stream.born[ix]
-        164 => h.slots.transform_stream_default_controller.born[ix]
-        165 => h.slots.tree_walker.born[ix]
-        166 => h.slots.trusted_html.born[ix]
-        167 => h.slots.trusted_script.born[ix]
-        168 => h.slots.trusted_script_url.born[ix]
-        169 => h.slots.trusted_type_policy.born[ix]
-        170 => h.slots.url.born[ix]
-        171 => h.slots.url_pattern.born[ix]
-        172 => h.slots.url_search_params.born[ix]
-        173 => h.slots.validity_state.born[ix]
-        174 => h.slots.video_playback_quality.born[ix]
-        175 => h.slots.view_transition.born[ix]
-        176 => h.slots.writable_stream.born[ix]
-        177 => h.slots.writable_stream_default_controller.born[ix]
-        178 => h.slots.writable_stream_default_writer.born[ix]
-        179 => h.slots.xml_serializer.born[ix]
-        180 => h.slots.x_path_evaluator.born[ix]
-        181 => h.slots.x_path_expression.born[ix]
-        182 => h.slots.x_path_result.born[ix]
+        150 => h.slots.speech_synthesis_voice.born[ix]
+        151 => h.slots.storage.born[ix]
+        152 => h.slots.style_property_map_read_only.born[ix]
+        153 => h.slots.style_sheet.born[ix]
+        154 => h.slots.style_sheet_list.born[ix]
+        155 => h.slots.text_decoder.born[ix]
+        156 => h.slots.text_decoder_stream.born[ix]
+        157 => h.slots.text_encoder.born[ix]
+        158 => h.slots.text_encoder_stream.born[ix]
+        159 => h.slots.text_metrics.born[ix]
+        160 => h.slots.text_track_cue_list.born[ix]
+        161 => h.slots.time_ranges.born[ix]
+        162 => h.slots.touch.born[ix]
+        163 => h.slots.touch_list.born[ix]
+        164 => h.slots.transform_stream.born[ix]
+        165 => h.slots.transform_stream_default_controller.born[ix]
+        166 => h.slots.tree_walker.born[ix]
+        167 => h.slots.trusted_html.born[ix]
+        168 => h.slots.trusted_script.born[ix]
+        169 => h.slots.trusted_script_url.born[ix]
+        170 => h.slots.trusted_type_policy.born[ix]
+        171 => h.slots.url.born[ix]
+        172 => h.slots.url_pattern.born[ix]
+        173 => h.slots.url_search_params.born[ix]
+        174 => h.slots.validity_state.born[ix]
+        175 => h.slots.video_playback_quality.born[ix]
+        176 => h.slots.view_transition.born[ix]
+        177 => h.slots.writable_stream.born[ix]
+        178 => h.slots.writable_stream_default_controller.born[ix]
+        179 => h.slots.writable_stream_default_writer.born[ix]
+        180 => h.slots.xml_serializer.born[ix]
+        181 => h.slots.x_path_evaluator.born[ix]
+        182 => h.slots.x_path_expression.born[ix]
+        183 => h.slots.x_path_result.born[ix]
         _ => 0
     }
 }
@@ -7850,22 +7878,22 @@ pub fn slot_trace(h: web.Host, store: u8, ix: u32, mut m: web.Trace) {
         143 => h.slots.svg_length_list.at[ix].trace(mut m)
         144 => h.slots.svg_number.at[ix].trace(mut m)
         146 => h.slots.svg_transform.at[ix].trace(mut m)
-        151 => h.slots.style_property_map_read_only.at[ix].trace(mut m)
-        155 => h.slots.text_decoder_stream.at[ix].trace(mut m)
-        157 => h.slots.text_encoder_stream.at[ix].trace(mut m)
-        159 => h.slots.text_track_cue_list.at[ix].trace(mut m)
-        161 => h.slots.touch.at[ix].trace(mut m)
-        162 => h.slots.touch_list.at[ix].trace(mut m)
-        163 => h.slots.transform_stream.at[ix].trace(mut m)
-        164 => h.slots.transform_stream_default_controller.at[ix].trace(mut m)
-        165 => h.slots.tree_walker.at[ix].trace(mut m)
-        169 => h.slots.trusted_type_policy.at[ix].trace(mut m)
-        170 => h.slots.url.at[ix].trace(mut m)
-        172 => h.slots.url_search_params.at[ix].trace(mut m)
-        175 => h.slots.view_transition.at[ix].trace(mut m)
-        176 => h.slots.writable_stream.at[ix].trace(mut m)
-        177 => h.slots.writable_stream_default_controller.at[ix].trace(mut m)
-        178 => h.slots.writable_stream_default_writer.at[ix].trace(mut m)
+        152 => h.slots.style_property_map_read_only.at[ix].trace(mut m)
+        156 => h.slots.text_decoder_stream.at[ix].trace(mut m)
+        158 => h.slots.text_encoder_stream.at[ix].trace(mut m)
+        160 => h.slots.text_track_cue_list.at[ix].trace(mut m)
+        162 => h.slots.touch.at[ix].trace(mut m)
+        163 => h.slots.touch_list.at[ix].trace(mut m)
+        164 => h.slots.transform_stream.at[ix].trace(mut m)
+        165 => h.slots.transform_stream_default_controller.at[ix].trace(mut m)
+        166 => h.slots.tree_walker.at[ix].trace(mut m)
+        170 => h.slots.trusted_type_policy.at[ix].trace(mut m)
+        171 => h.slots.url.at[ix].trace(mut m)
+        173 => h.slots.url_search_params.at[ix].trace(mut m)
+        176 => h.slots.view_transition.at[ix].trace(mut m)
+        177 => h.slots.writable_stream.at[ix].trace(mut m)
+        178 => h.slots.writable_stream_default_controller.at[ix].trace(mut m)
+        179 => h.slots.writable_stream_default_writer.at[ix].trace(mut m)
         _ => {}
     }
 }
@@ -7930,10 +7958,13 @@ pub fn indexed_len(mut rt: js.Runtime, cls: u16, ix: u32) -> u32 fails { js.Thro
             web.HTMLOptionsCollection_length(mut rt, web.Handle { ix })
         }
         CLS_MIME_TYPE_ARRAY => {
-            web.MimeTypeArray_length()
+            web.MimeTypeArray_length(rt)
+        }
+        CLS_PLUGIN => {
+            web.Plugin_length(web.Handle { ix })
         }
         CLS_PLUGIN_ARRAY => {
-            web.PluginArray_length()
+            web.PluginArray_length(rt)
         }
         CLS_TEXT_TRACK_CUE_LIST => {
             web.TextTrackCueList_length(rt, web.Handle { ix })
@@ -8029,11 +8060,15 @@ pub fn indexed_get(mut rt: js.Runtime, cls: u16, ix: u32, i: u32) -> js.Value fa
             if r.is_none() { js.EMPTY } else { web.wrap_node(mut rt, r) }
         }
         CLS_MIME_TYPE_ARRAY => {
-            let r = web.MimeTypeArray_item(i)
+            let r = web.MimeTypeArray_item(mut rt, i)
+            if r.is_none() { js.EMPTY } else { web.wrap_mime_type(mut rt, r) }
+        }
+        CLS_PLUGIN => {
+            let r = web.Plugin_item(mut rt, web.Handle { ix }, i)
             if r.is_none() { js.EMPTY } else { web.wrap_mime_type(mut rt, r) }
         }
         CLS_PLUGIN_ARRAY => {
-            let r = web.PluginArray_item(i)
+            let r = web.PluginArray_item(mut rt, i)
             if r.is_none() { js.EMPTY } else { web.wrap_plugin(mut rt, r) }
         }
         CLS_TEXT_TRACK_CUE_LIST => {
@@ -8095,11 +8130,15 @@ pub fn named_get(mut rt: js.Runtime, cls: u16, ix: u32, name: str) -> js.Value f
             (match r { .Some(x) => x, .None => js.EMPTY })
         }
         CLS_MIME_TYPE_ARRAY => {
-            let r = web.MimeTypeArray_named_item(name)
+            let r = web.MimeTypeArray_named_item(mut rt, name)
+            if r.is_none() { js.EMPTY } else { web.wrap_mime_type(mut rt, r) }
+        }
+        CLS_PLUGIN => {
+            let r = web.Plugin_named_item(mut rt, web.Handle { ix }, name)
             if r.is_none() { js.EMPTY } else { web.wrap_mime_type(mut rt, r) }
         }
         CLS_PLUGIN_ARRAY => {
-            let r = web.PluginArray_named_item(name)
+            let r = web.PluginArray_named_item(mut rt, name)
             if r.is_none() { js.EMPTY } else { web.wrap_plugin(mut rt, r) }
         }
         CLS_STORAGE => {
@@ -8134,10 +8173,13 @@ pub fn named_keys(mut rt: js.Runtime, cls: u16, ix: u32) -> Vec<str> fails { js.
             web.HTMLAllCollection_named_keys(rt, web.Handle { ix })
         }
         CLS_MIME_TYPE_ARRAY => {
-            web.MimeTypeArray_named_keys()
+            web.MimeTypeArray_named_keys(rt)
+        }
+        CLS_PLUGIN => {
+            web.Plugin_named_keys(rt, web.Handle { ix })
         }
         CLS_PLUGIN_ARRAY => {
-            web.PluginArray_named_keys()
+            web.PluginArray_named_keys(rt)
         }
         CLS_STORAGE => {
             web.Storage_named_keys(rt, web.Handle { ix })
@@ -8856,7 +8898,7 @@ pub const MEMBERS_DEVICE: [web.Member; 41] = [
     web.Member { name: "request", kind: 0, len: 0, flags: 0, get: 0x8003d, set: 0xffffffff }
 ]
 
-pub const MEMBERS_DOCUMENT: [web.Member; 17] = [
+pub const MEMBERS_DOCUMENT: [web.Member; 22] = [
     // GamepadEvent
     web.Member { name: "gamepad", kind: 1, len: 0, flags: 0, get: 0x90009, set: 0xffffffff },
     // External
@@ -8876,9 +8918,15 @@ pub const MEMBERS_DOCUMENT: [web.Member; 17] = [
     web.Member { name: "setComments", kind: 0, len: 1, flags: 0, get: 0x9001a, set: 0xffffffff },
     web.Member { name: "setDataAttributes", kind: 0, len: 1, flags: 0, get: 0x9001b, set: 0xffffffff },
     web.Member { name: "removeUnsafe", kind: 0, len: 0, flags: 0, get: 0x9001c, set: 0xffffffff },
+    // SpeechSynthesisVoice
+    web.Member { name: "voiceURI", kind: 1, len: 0, flags: 0, get: 0x9001d, set: 0xffffffff },
+    web.Member { name: "name", kind: 1, len: 0, flags: 0, get: 0x9001f, set: 0xffffffff },
+    web.Member { name: "lang", kind: 1, len: 0, flags: 0, get: 0x90021, set: 0xffffffff },
+    web.Member { name: "localService", kind: 1, len: 0, flags: 0, get: 0x90023, set: 0xffffffff },
+    web.Member { name: "default", kind: 1, len: 0, flags: 0, get: 0x90025, set: 0xffffffff },
     // StyleMedia
-    web.Member { name: "type", kind: 1, len: 0, flags: 0, get: 0x9001d, set: 0xffffffff },
-    web.Member { name: "matchMedium", kind: 0, len: 0, flags: 0, get: 0x9001f, set: 0xffffffff }
+    web.Member { name: "type", kind: 1, len: 0, flags: 0, get: 0x90027, set: 0xffffffff },
+    web.Member { name: "matchMedium", kind: 0, len: 0, flags: 0, get: 0x90029, set: 0xffffffff }
 ]
 
 pub const MEMBERS_DOM: [web.Member; 677] = [
@@ -8918,7 +8966,7 @@ pub const MEMBERS_DOM: [web.Member; 677] = [
     web.Member { name: "toString", kind: 0, len: 0, flags: 0, get: 0xa0021, set: 0xffffffff },
     web.Member { name: "getClientRects", kind: 0, len: 0, flags: 0, get: 0x7014d, set: 0xffffffff },
     web.Member { name: "getBoundingClientRect", kind: 0, len: 0, flags: 0, get: 0x7014e, set: 0xffffffff },
-    web.Member { name: "expand", kind: 0, len: 0, flags: 0, get: 0x90020, set: 0xffffffff },
+    web.Member { name: "expand", kind: 0, len: 0, flags: 0, get: 0x9002a, set: 0xffffffff },
     web.Member { name: "createContextualFragment", kind: 0, len: 1, flags: 0, get: 0xf0002, set: 0xffffffff },
     // DOMException
     web.Member { name: "name", kind: 1, len: 0, flags: 0, get: 0xa0024, set: 0xffffffff },
@@ -9083,35 +9131,35 @@ pub const MEMBERS_DOM: [web.Member; 677] = [
     web.Member { name: "caretRangeFromPoint", kind: 0, len: 0, flags: 0, get: 0x70155, set: 0xffffffff },
     web.Member { name: "caretPositionFromPoint", kind: 0, len: 2, flags: 0, get: 0x70156, set: 0xffffffff },
     web.Member { name: "scrollingElement", kind: 1, len: 0, flags: 0, get: 0x70157, set: 0xffffffff },
-    web.Member { name: "webkitIsFullScreen", kind: 1, len: 0, flags: 0, get: 0x90021, set: 0xffffffff },
-    web.Member { name: "webkitCurrentFullScreenElement", kind: 1, len: 0, flags: 0, get: 0x90023, set: 0xffffffff },
-    web.Member { name: "webkitFullscreenEnabled", kind: 1, len: 0, flags: 0, get: 0x90025, set: 0xffffffff },
-    web.Member { name: "webkitFullscreenElement", kind: 1, len: 0, flags: 0, get: 0x90027, set: 0xffffffff },
-    web.Member { name: "webkitExitFullscreen", kind: 0, len: 0, flags: 0, get: 0x90029, set: 0xffffffff },
-    web.Member { name: "webkitCancelFullScreen", kind: 0, len: 0, flags: 0, get: 0x9002a, set: 0xffffffff },
+    web.Member { name: "webkitIsFullScreen", kind: 1, len: 0, flags: 0, get: 0x9002b, set: 0xffffffff },
+    web.Member { name: "webkitCurrentFullScreenElement", kind: 1, len: 0, flags: 0, get: 0x9002d, set: 0xffffffff },
+    web.Member { name: "webkitFullscreenEnabled", kind: 1, len: 0, flags: 0, get: 0x9002f, set: 0xffffffff },
+    web.Member { name: "webkitFullscreenElement", kind: 1, len: 0, flags: 0, get: 0x90031, set: 0xffffffff },
+    web.Member { name: "webkitExitFullscreen", kind: 0, len: 0, flags: 0, get: 0x90033, set: 0xffffffff },
+    web.Member { name: "webkitCancelFullScreen", kind: 0, len: 0, flags: 0, get: 0x90034, set: 0xffffffff },
     web.Member { name: "onwebkitfullscreenchange", kind: 1, len: 0, flags: 0, get: 0x20026, set: 0x20027 },
     web.Member { name: "onwebkitfullscreenerror", kind: 1, len: 0, flags: 0, get: 0x20028, set: 0x20029 },
-    web.Member { name: "prerendering", kind: 1, len: 0, flags: 0, get: 0x9002f, set: 0xffffffff },
+    web.Member { name: "prerendering", kind: 1, len: 0, flags: 0, get: 0x90039, set: 0xffffffff },
     web.Member { name: "onprerenderingchange", kind: 1, len: 0, flags: 0, get: 0x2002a, set: 0x2002b },
-    web.Member { name: "wasDiscarded", kind: 1, len: 0, flags: 0, get: 0x90033, set: 0xffffffff },
-    web.Member { name: "webkitHidden", kind: 1, len: 0, flags: 0, get: 0x90035, set: 0xffffffff },
-    web.Member { name: "webkitVisibilityState", kind: 1, len: 0, flags: 0, get: 0x90037, set: 0xffffffff },
+    web.Member { name: "wasDiscarded", kind: 1, len: 0, flags: 0, get: 0x9003d, set: 0xffffffff },
+    web.Member { name: "webkitHidden", kind: 1, len: 0, flags: 0, get: 0x9003f, set: 0xffffffff },
+    web.Member { name: "webkitVisibilityState", kind: 1, len: 0, flags: 0, get: 0x90041, set: 0xffffffff },
     web.Member { name: "onfreeze", kind: 1, len: 0, flags: 0, get: 0x2002c, set: 0x2002d },
     web.Member { name: "onresume", kind: 1, len: 0, flags: 0, get: 0x2002e, set: 0x2002f },
-    web.Member { name: "xmlEncoding", kind: 1, len: 0, flags: 0, get: 0x9003d, set: 0xffffffff },
-    web.Member { name: "xmlVersion", kind: 1, len: 0, flags: 0, get: 0x9003f, set: 0xffffffff },
-    web.Member { name: "xmlStandalone", kind: 1, len: 0, flags: 0, get: 0x90041, set: 0xffffffff },
-    web.Member { name: "hasStorageAccess", kind: 0, len: 0, flags: 0, get: 0x90043, set: 0xffffffff },
-    web.Member { name: "requestStorageAccess", kind: 0, len: 0, flags: 0, get: 0x90044, set: 0xffffffff },
-    web.Member { name: "hasUnpartitionedCookieAccess", kind: 0, len: 0, flags: 0, get: 0x90045, set: 0xffffffff },
-    web.Member { name: "requestStorageAccessFor", kind: 0, len: 1, flags: 0, get: 0x90046, set: 0xffffffff },
-    web.Member { name: "pictureInPictureEnabled", kind: 1, len: 0, flags: 0, get: 0x90047, set: 0xffffffff },
-    web.Member { name: "exitPictureInPicture", kind: 0, len: 0, flags: 0, get: 0x90049, set: 0xffffffff },
+    web.Member { name: "xmlEncoding", kind: 1, len: 0, flags: 0, get: 0x90047, set: 0xffffffff },
+    web.Member { name: "xmlVersion", kind: 1, len: 0, flags: 0, get: 0x90049, set: 0xffffffff },
+    web.Member { name: "xmlStandalone", kind: 1, len: 0, flags: 0, get: 0x9004b, set: 0xffffffff },
+    web.Member { name: "hasStorageAccess", kind: 0, len: 0, flags: 0, get: 0x9004d, set: 0xffffffff },
+    web.Member { name: "requestStorageAccess", kind: 0, len: 0, flags: 0, get: 0x9004e, set: 0xffffffff },
+    web.Member { name: "hasUnpartitionedCookieAccess", kind: 0, len: 0, flags: 0, get: 0x9004f, set: 0xffffffff },
+    web.Member { name: "requestStorageAccessFor", kind: 0, len: 1, flags: 0, get: 0x90050, set: 0xffffffff },
+    web.Member { name: "pictureInPictureEnabled", kind: 1, len: 0, flags: 0, get: 0x90051, set: 0xffffffff },
+    web.Member { name: "exitPictureInPicture", kind: 0, len: 0, flags: 0, get: 0x90053, set: 0xffffffff },
     web.Member { name: "onbeforecopy", kind: 1, len: 0, flags: 0, get: 0x20030, set: 0x20031 },
     web.Member { name: "onbeforecut", kind: 1, len: 0, flags: 0, get: 0x20032, set: 0x20033 },
     web.Member { name: "onbeforepaste", kind: 1, len: 0, flags: 0, get: 0x20034, set: 0x20035 },
     web.Member { name: "onsearch", kind: 1, len: 0, flags: 0, get: 0x20036, set: 0x20037 },
-    web.Member { name: "parseHTML", kind: 0, len: 1, flags: 1, get: 0x90052, set: 0xffffffff },
+    web.Member { name: "parseHTML", kind: 0, len: 1, flags: 1, get: 0x9005c, set: 0xffffffff },
     web.Member { name: "parseHTMLUnsafe", kind: 0, len: 1, flags: 1, get: 0xf0003, set: 0xffffffff },
     web.Member { name: "location", kind: 1, len: 0, flags: 2, get: 0xf0004, set: 0xf0005 },
     web.Member { name: "domain", kind: 1, len: 0, flags: 0, get: 0xf0006, set: 0xf0007 },
@@ -9180,7 +9228,7 @@ pub const MEMBERS_DOM: [web.Member; 677] = [
     web.Member { name: "adoptedStyleSheets", kind: 1, len: 0, flags: 0, get: 0x70161, set: 0x70162 },
     web.Member { name: "elementFromPoint", kind: 0, len: 2, flags: 0, get: 0x70163, set: 0xffffffff },
     web.Member { name: "elementsFromPoint", kind: 0, len: 2, flags: 0, get: 0x70164, set: 0xffffffff },
-    web.Member { name: "pictureInPictureElement", kind: 1, len: 0, flags: 0, get: 0x90053, set: 0xffffffff },
+    web.Member { name: "pictureInPictureElement", kind: 1, len: 0, flags: 0, get: 0x9005d, set: 0xffffffff },
     web.Member { name: "activeElement", kind: 1, len: 0, flags: 0, get: 0xf0063, set: 0xffffffff },
     web.Member { name: "fullscreenElement", kind: 1, len: 0, flags: 0, get: 0xf0065, set: 0xf0066 },
     web.Member { name: "pointerLockElement", kind: 1, len: 0, flags: 0, get: 0xf0067, set: 0xffffffff },
@@ -9319,7 +9367,7 @@ pub const MEMBERS_DOM: [web.Member; 677] = [
     web.Member { name: "clonable", kind: 1, len: 0, flags: 0, get: 0xa00e7, set: 0xffffffff },
     web.Member { name: "host", kind: 1, len: 0, flags: 0, get: 0xa00e9, set: 0xffffffff },
     web.Member { name: "onslotchange", kind: 1, len: 0, flags: 0, get: 0x20110, set: 0x20111 },
-    web.Member { name: "setHTML", kind: 0, len: 1, flags: 0, get: 0x90057, set: 0xffffffff },
+    web.Member { name: "setHTML", kind: 0, len: 1, flags: 0, get: 0x90061, set: 0xffffffff },
     web.Member { name: "setHTMLUnsafe", kind: 0, len: 1, flags: 0, get: 0xf006e, set: 0xffffffff },
     web.Member { name: "getHTML", kind: 0, len: 0, flags: 0, get: 0xf006f, set: 0xffffffff },
     web.Member { name: "innerHTML", kind: 1, len: 0, flags: 0, get: 0xf0070, set: 0xf0071 },
@@ -9330,7 +9378,7 @@ pub const MEMBERS_DOM: [web.Member; 677] = [
     web.Member { name: "adoptedStyleSheets", kind: 1, len: 0, flags: 0, get: 0x70167, set: 0x70168 },
     web.Member { name: "elementFromPoint", kind: 0, len: 2, flags: 0, get: 0x70169, set: 0xffffffff },
     web.Member { name: "elementsFromPoint", kind: 0, len: 2, flags: 0, get: 0x7016a, set: 0xffffffff },
-    web.Member { name: "pictureInPictureElement", kind: 1, len: 0, flags: 0, get: 0x90058, set: 0xffffffff },
+    web.Member { name: "pictureInPictureElement", kind: 1, len: 0, flags: 0, get: 0x90062, set: 0xffffffff },
     web.Member { name: "activeElement", kind: 1, len: 0, flags: 0, get: 0xf0073, set: 0xffffffff },
     web.Member { name: "fullscreenElement", kind: 1, len: 0, flags: 0, get: 0xf0075, set: 0xf0076 },
     web.Member { name: "pointerLockElement", kind: 1, len: 0, flags: 0, get: 0xf0077, set: 0xffffffff },
@@ -9395,18 +9443,18 @@ pub const MEMBERS_DOM: [web.Member; 677] = [
     web.Member { name: "clientWidth", kind: 1, len: 0, flags: 0, get: 0x7017e, set: 0xffffffff },
     web.Member { name: "clientHeight", kind: 1, len: 0, flags: 0, get: 0x70180, set: 0xffffffff },
     web.Member { name: "currentCSSZoom", kind: 1, len: 0, flags: 0, get: 0x70182, set: 0xffffffff },
-    web.Member { name: "webkitRequestFullscreen", kind: 0, len: 0, flags: 0, get: 0x9005a, set: 0xffffffff },
-    web.Member { name: "webkitRequestFullScreen", kind: 0, len: 0, flags: 0, get: 0x9005b, set: 0xffffffff },
+    web.Member { name: "webkitRequestFullscreen", kind: 0, len: 0, flags: 0, get: 0x90064, set: 0xffffffff },
+    web.Member { name: "webkitRequestFullScreen", kind: 0, len: 0, flags: 0, get: 0x90065, set: 0xffffffff },
     web.Member { name: "onwebkitfullscreenchange", kind: 1, len: 0, flags: 0, get: 0x20112, set: 0x20113 },
     web.Member { name: "onwebkitfullscreenerror", kind: 1, len: 0, flags: 0, get: 0x20114, set: 0x20115 },
-    web.Member { name: "part", kind: 1, len: 0, flags: 0, get: 0x10008, set: 0x90061 },
+    web.Member { name: "part", kind: 1, len: 0, flags: 0, get: 0x10008, set: 0x9006b },
     web.Member { name: "elementTiming", kind: 1, len: 0, flags: 0, get: 0x1000a, set: 0x1000b },
-    web.Member { name: "scrollIntoViewIfNeeded", kind: 0, len: 0, flags: 0, get: 0x90064, set: 0xffffffff },
+    web.Member { name: "scrollIntoViewIfNeeded", kind: 0, len: 0, flags: 0, get: 0x9006e, set: 0xffffffff },
     web.Member { name: "onbeforecopy", kind: 1, len: 0, flags: 0, get: 0x20116, set: 0x20117 },
     web.Member { name: "onbeforecut", kind: 1, len: 0, flags: 0, get: 0x20118, set: 0x20119 },
     web.Member { name: "onbeforepaste", kind: 1, len: 0, flags: 0, get: 0x2011a, set: 0x2011b },
     web.Member { name: "onsearch", kind: 1, len: 0, flags: 0, get: 0x2011c, set: 0x2011d },
-    web.Member { name: "setHTML", kind: 0, len: 1, flags: 0, get: 0x9006d, set: 0xffffffff },
+    web.Member { name: "setHTML", kind: 0, len: 1, flags: 0, get: 0x90077, set: 0xffffffff },
     web.Member { name: "setPointerCapture", kind: 0, len: 1, flags: 0, get: 0xb00c6, set: 0xffffffff },
     web.Member { name: "releasePointerCapture", kind: 0, len: 1, flags: 0, get: 0xb00c7, set: 0xffffffff },
     web.Member { name: "hasPointerCapture", kind: 0, len: 1, flags: 0, get: 0xb00c8, set: 0xffffffff },
@@ -9687,7 +9735,7 @@ pub const MEMBERS_EVENTS: [web.Member; 206] = [
     web.Member { name: "pseudoTarget", kind: 1, len: 0, flags: 0, get: 0xb0163, set: 0xffffffff },
     web.Member { name: "view", kind: 1, len: 0, flags: 0, get: 0xb0165, set: 0xffffffff },
     web.Member { name: "detail", kind: 1, len: 0, flags: 0, get: 0xb0167, set: 0xffffffff },
-    web.Member { name: "sourceCapabilities", kind: 1, len: 0, flags: 0, get: 0x9006e, set: 0xffffffff },
+    web.Member { name: "sourceCapabilities", kind: 1, len: 0, flags: 0, get: 0x90078, set: 0xffffffff },
     web.Member { name: "initUIEvent", kind: 0, len: 1, flags: 0, get: 0xb0169, set: 0xffffffff },
     web.Member { name: "which", kind: 1, len: 0, flags: 0, get: 0xb016a, set: 0xffffffff },
     // CompositionEvent
@@ -9740,8 +9788,8 @@ pub const MEMBERS_EVENTS: [web.Member; 206] = [
     web.Member { name: "y", kind: 1, len: 0, flags: 0, get: 0x7018e, set: 0xffffffff },
     web.Member { name: "offsetX", kind: 1, len: 0, flags: 0, get: 0x70190, set: 0xffffffff },
     web.Member { name: "offsetY", kind: 1, len: 0, flags: 0, get: 0x70192, set: 0xffffffff },
-    web.Member { name: "fromElement", kind: 1, len: 0, flags: 0, get: 0x90070, set: 0xffffffff },
-    web.Member { name: "toElement", kind: 1, len: 0, flags: 0, get: 0x90072, set: 0xffffffff },
+    web.Member { name: "fromElement", kind: 1, len: 0, flags: 0, get: 0x9007a, set: 0xffffffff },
+    web.Member { name: "toElement", kind: 1, len: 0, flags: 0, get: 0x9007c, set: 0xffffffff },
     web.Member { name: "initMouseEvent", kind: 0, len: 1, flags: 0, get: 0xb01b2, set: 0xffffffff },
     web.Member { name: "movementX", kind: 1, len: 0, flags: 0, get: 0xf00ef, set: 0xffffffff },
     web.Member { name: "movementY", kind: 1, len: 0, flags: 0, get: 0xf00f1, set: 0xffffffff },
@@ -9772,9 +9820,9 @@ pub const MEMBERS_EVENTS: [web.Member; 206] = [
     web.Member { name: "deltaZ", kind: 1, len: 0, flags: 0, get: 0xb01d8, set: 0xffffffff },
     web.Member { name: "deltaMode", kind: 1, len: 0, flags: 0, get: 0xb01da, set: 0xffffffff },
     web.Member { name: "momentum", kind: 1, len: 0, flags: 0, get: 0xb01dc, set: 0xffffffff },
-    web.Member { name: "wheelDelta", kind: 1, len: 0, flags: 0, get: 0x90074, set: 0xffffffff },
-    web.Member { name: "wheelDeltaX", kind: 1, len: 0, flags: 0, get: 0x90076, set: 0xffffffff },
-    web.Member { name: "wheelDeltaY", kind: 1, len: 0, flags: 0, get: 0x90078, set: 0xffffffff },
+    web.Member { name: "wheelDelta", kind: 1, len: 0, flags: 0, get: 0x9007e, set: 0xffffffff },
+    web.Member { name: "wheelDeltaX", kind: 1, len: 0, flags: 0, get: 0x90080, set: 0xffffffff },
+    web.Member { name: "wheelDeltaY", kind: 1, len: 0, flags: 0, get: 0x90082, set: 0xffffffff },
     // TextEvent
     web.Member { name: "data", kind: 1, len: 0, flags: 0, get: 0xb01de, set: 0xffffffff },
     web.Member { name: "initTextEvent", kind: 0, len: 1, flags: 0, get: 0xb01e0, set: 0xffffffff },
@@ -9986,7 +10034,7 @@ pub const MEMBERS_FILEAPI: [web.Member; 35] = [
     web.Member { name: "name", kind: 1, len: 0, flags: 0, get: 0xd000c, set: 0xffffffff },
     web.Member { name: "lastModified", kind: 1, len: 0, flags: 0, get: 0xd000e, set: 0xffffffff },
     web.Member { name: "webkitRelativePath", kind: 1, len: 0, flags: 0, get: 0xd0010, set: 0xffffffff },
-    web.Member { name: "lastModifiedDate", kind: 1, len: 0, flags: 0, get: 0x9007a, set: 0xffffffff },
+    web.Member { name: "lastModifiedDate", kind: 1, len: 0, flags: 0, get: 0x90084, set: 0xffffffff },
     // FileReader
     web.Member { name: "readAsArrayBuffer", kind: 0, len: 1, flags: 0, get: 0xd0013, set: 0xffffffff },
     web.Member { name: "readAsBinaryString", kind: 0, len: 1, flags: 0, get: 0xd0014, set: 0xffffffff },
@@ -10145,7 +10193,7 @@ pub const MEMBERS_GEOMETRY: [web.Member; 119] = [
     web.Member { name: "height", kind: 1, len: 0, flags: 0, get: 0xe00c3, set: 0xe00c4 }
 ]
 
-pub const MEMBERS_HTML: [web.Member; 1506] = [
+pub const MEMBERS_HTML: [web.Member; 1514] = [
     // BarProp
     web.Member { name: "visible", kind: 1, len: 0, flags: 0, get: 0xf00fb, set: 0xffffffff },
     // ClipboardItem
@@ -10737,7 +10785,7 @@ pub const MEMBERS_HTML: [web.Member; 1506] = [
     web.Member { name: "showPicker", kind: 0, len: 0, flags: 0, get: 0xf03db, set: 0xffffffff },
     web.Member { name: "incremental", kind: 1, len: 0, flags: 0, get: 0x101d0, set: 0x101d1 },
     web.Member { name: "webkitdirectory", kind: 1, len: 0, flags: 0, get: 0x101d2, set: 0x101d3 },
-    web.Member { name: "webkitEntries", kind: 1, len: 0, flags: 0, get: 0x9008a, set: 0xffffffff },
+    web.Member { name: "webkitEntries", kind: 1, len: 0, flags: 0, get: 0x90094, set: 0xffffffff },
     web.Member { name: "align", kind: 1, len: 0, flags: 0, get: 0x101d4, set: 0x101d5 },
     web.Member { name: "useMap", kind: 1, len: 0, flags: 0, get: 0x101d6, set: 0x101d7 },
     web.Member { name: "hspace", kind: 1, len: 0, flags: 0, get: 0x101d8, set: 0x101d9 },
@@ -10837,13 +10885,13 @@ pub const MEMBERS_HTML: [web.Member; 1506] = [
     web.Member { name: "textTracks", kind: 1, len: 0, flags: 0, get: 0xf0472, set: 0xffffffff },
     web.Member { name: "addTextTrack", kind: 0, len: 1, flags: 0, get: 0xf0474, set: 0xffffffff },
     web.Member { name: "disableRemotePlayback", kind: 1, len: 0, flags: 0, get: 0x10232, set: 0x10233 },
-    web.Member { name: "controlsList", kind: 1, len: 0, flags: 0, get: 0x10234, set: 0x9008f },
-    web.Member { name: "webkitAudioDecodedByteCount", kind: 1, len: 0, flags: 0, get: 0x90090, set: 0xffffffff },
-    web.Member { name: "webkitVideoDecodedByteCount", kind: 1, len: 0, flags: 0, get: 0x90092, set: 0xffffffff },
-    web.Member { name: "sinkId", kind: 1, len: 0, flags: 0, get: 0x90094, set: 0xffffffff },
-    web.Member { name: "setSinkId", kind: 0, len: 1, flags: 0, get: 0x90096, set: 0xffffffff },
-    web.Member { name: "mediaKeys", kind: 1, len: 0, flags: 0, get: 0x90097, set: 0xffffffff },
-    web.Member { name: "setMediaKeys", kind: 0, len: 1, flags: 0, get: 0x90099, set: 0xffffffff },
+    web.Member { name: "controlsList", kind: 1, len: 0, flags: 0, get: 0x10234, set: 0x90099 },
+    web.Member { name: "webkitAudioDecodedByteCount", kind: 1, len: 0, flags: 0, get: 0x9009a, set: 0xffffffff },
+    web.Member { name: "webkitVideoDecodedByteCount", kind: 1, len: 0, flags: 0, get: 0x9009c, set: 0xffffffff },
+    web.Member { name: "sinkId", kind: 1, len: 0, flags: 0, get: 0x9009e, set: 0xffffffff },
+    web.Member { name: "setSinkId", kind: 0, len: 1, flags: 0, get: 0x900a0, set: 0xffffffff },
+    web.Member { name: "mediaKeys", kind: 1, len: 0, flags: 0, get: 0x900a1, set: 0xffffffff },
+    web.Member { name: "setMediaKeys", kind: 0, len: 1, flags: 0, get: 0x900a3, set: 0xffffffff },
     web.Member { name: "onencrypted", kind: 1, len: 0, flags: 0, get: 0x20260, set: 0x20261 },
     web.Member { name: "onwaitingforkey", kind: 1, len: 0, flags: 0, get: 0x20262, set: 0x20263 },
     // HTMLVideoElement
@@ -10853,14 +10901,14 @@ pub const MEMBERS_HTML: [web.Member; 1506] = [
     web.Member { name: "videoHeight", kind: 1, len: 0, flags: 0, get: 0xf047c, set: 0xffffffff },
     web.Member { name: "poster", kind: 1, len: 0, flags: 0, get: 0x1023a, set: 0x1023b },
     web.Member { name: "playsInline", kind: 1, len: 0, flags: 0, get: 0x1023c, set: 0x1023d },
-    web.Member { name: "requestPictureInPicture", kind: 0, len: 0, flags: 0, get: 0x9009e, set: 0xffffffff },
+    web.Member { name: "requestPictureInPicture", kind: 0, len: 0, flags: 0, get: 0x900a8, set: 0xffffffff },
     web.Member { name: "disablePictureInPicture", kind: 1, len: 0, flags: 0, get: 0x1023e, set: 0x1023f },
     web.Member { name: "onenterpictureinpicture", kind: 1, len: 0, flags: 0, get: 0x20264, set: 0x20265 },
     web.Member { name: "onleavepictureinpicture", kind: 1, len: 0, flags: 0, get: 0x20266, set: 0x20267 },
-    web.Member { name: "requestVideoFrameCallback", kind: 0, len: 1, flags: 0, get: 0x900a5, set: 0xffffffff },
-    web.Member { name: "cancelVideoFrameCallback", kind: 0, len: 1, flags: 0, get: 0x900a6, set: 0xffffffff },
-    web.Member { name: "webkitDecodedFrameCount", kind: 1, len: 0, flags: 0, get: 0x900a7, set: 0xffffffff },
-    web.Member { name: "webkitDroppedFrameCount", kind: 1, len: 0, flags: 0, get: 0x900a9, set: 0xffffffff },
+    web.Member { name: "requestVideoFrameCallback", kind: 0, len: 1, flags: 0, get: 0x900af, set: 0xffffffff },
+    web.Member { name: "cancelVideoFrameCallback", kind: 0, len: 1, flags: 0, get: 0x900b0, set: 0xffffffff },
+    web.Member { name: "webkitDecodedFrameCount", kind: 1, len: 0, flags: 0, get: 0x900b1, set: 0xffffffff },
+    web.Member { name: "webkitDroppedFrameCount", kind: 1, len: 0, flags: 0, get: 0x900b3, set: 0xffffffff },
     web.Member { name: "getVideoPlaybackQuality", kind: 0, len: 0, flags: 0, get: 0xf0482, set: 0xffffffff },
     // HTMLMenuElement
     web.Member { name: "compact", kind: 1, len: 0, flags: 0, get: 0x10240, set: 0x10241 },
@@ -11386,10 +11434,10 @@ pub const MEMBERS_HTML: [web.Member; 1506] = [
     web.Member { name: "outerWidth", kind: 1, len: 0, flags: 0, get: 0x701cd, set: 0x701ce },
     web.Member { name: "outerHeight", kind: 1, len: 0, flags: 0, get: 0x701cf, set: 0x701d0 },
     web.Member { name: "devicePixelRatio", kind: 1, len: 0, flags: 0, get: 0x701d1, set: 0x701d2 },
-    web.Member { name: "external", kind: 1, len: 0, flags: 0, get: 0x900ad, set: 0xffffffff },
-    web.Member { name: "styleMedia", kind: 1, len: 0, flags: 0, get: 0x900af, set: 0xffffffff },
-    web.Member { name: "offscreenBuffering", kind: 1, len: 0, flags: 0, get: 0x900b1, set: 0xffffffff },
-    web.Member { name: "find", kind: 0, len: 0, flags: 0, get: 0x900b3, set: 0xffffffff },
+    web.Member { name: "external", kind: 1, len: 0, flags: 0, get: 0x900b7, set: 0xffffffff },
+    web.Member { name: "styleMedia", kind: 1, len: 0, flags: 0, get: 0x900b9, set: 0xffffffff },
+    web.Member { name: "offscreenBuffering", kind: 1, len: 0, flags: 0, get: 0x900bb, set: 0xffffffff },
+    web.Member { name: "find", kind: 0, len: 0, flags: 0, get: 0x900bd, set: 0xffffffff },
     web.Member { name: "onsearch", kind: 1, len: 0, flags: 0, get: 0x2034c, set: 0x2034d },
     web.Member { name: "ondeviceorientation", kind: 1, len: 0, flags: 0, get: 0x2034e, set: 0x2034f },
     web.Member { name: "ondevicemotion", kind: 1, len: 0, flags: 0, get: 0x20350, set: 0x20351 },
@@ -11616,6 +11664,11 @@ pub const MEMBERS_HTML: [web.Member; 1506] = [
     web.Member { name: "MEDIA_ERR_SRC_NOT_SUPPORTED", kind: 2, len: 0, flags: 0, get: 0x4, set: 0xffffffff },
     web.Member { name: "code", kind: 1, len: 0, flags: 0, get: 0xf0775, set: 0xffffffff },
     web.Member { name: "message", kind: 1, len: 0, flags: 0, get: 0xf0777, set: 0xffffffff },
+    // MimeType
+    web.Member { name: "type", kind: 1, len: 0, flags: 0, get: 0xf0779, set: 0xffffffff },
+    web.Member { name: "description", kind: 1, len: 0, flags: 0, get: 0xf077b, set: 0xffffffff },
+    web.Member { name: "suffixes", kind: 1, len: 0, flags: 0, get: 0xf077d, set: 0xffffffff },
+    web.Member { name: "enabledPlugin", kind: 1, len: 0, flags: 0, get: 0xf077f, set: 0xffffffff },
     // MimeTypeArray
     web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf0781, set: 0xffffffff },
     web.Member { name: "item", kind: 0, len: 1, flags: 0, get: 0xf0783, set: 0xffffffff },
@@ -11662,109 +11715,114 @@ pub const MEMBERS_HTML: [web.Member; 1506] = [
     web.Member { name: "userAgent", kind: 1, len: 0, flags: 0, get: 0xf079c, set: 0xffffffff },
     web.Member { name: "vendor", kind: 1, len: 0, flags: 0, get: 0xf079e, set: 0xffffffff },
     web.Member { name: "vendorSub", kind: 1, len: 0, flags: 0, get: 0xf07a0, set: 0xffffffff },
-    web.Member { name: "taintEnabled", kind: 0, len: 0, flags: 0, get: 0xf07a2, set: 0xffffffff },
-    web.Member { name: "oscpu", kind: 1, len: 0, flags: 0, get: 0xf07a3, set: 0xffffffff },
-    web.Member { name: "language", kind: 1, len: 0, flags: 0, get: 0xf07a5, set: 0xffffffff },
-    web.Member { name: "languages", kind: 1, len: 0, flags: 0, get: 0xf07a7, set: 0xffffffff },
-    web.Member { name: "onLine", kind: 1, len: 0, flags: 0, get: 0xf07a9, set: 0xffffffff },
-    web.Member { name: "registerProtocolHandler", kind: 0, len: 2, flags: 128, get: 0xf07ab, set: 0xffffffff },
-    web.Member { name: "unregisterProtocolHandler", kind: 0, len: 2, flags: 128, get: 0xf07ac, set: 0xffffffff },
-    web.Member { name: "cookieEnabled", kind: 1, len: 0, flags: 0, get: 0xf07ad, set: 0xffffffff },
-    web.Member { name: "plugins", kind: 1, len: 0, flags: 0, get: 0xf07af, set: 0xffffffff },
-    web.Member { name: "mimeTypes", kind: 1, len: 0, flags: 0, get: 0xf07b1, set: 0xffffffff },
-    web.Member { name: "javaEnabled", kind: 0, len: 0, flags: 0, get: 0xf07b3, set: 0xffffffff },
-    web.Member { name: "pdfViewerEnabled", kind: 1, len: 0, flags: 0, get: 0xf07b4, set: 0xffffffff },
-    web.Member { name: "hardwareConcurrency", kind: 1, len: 0, flags: 0, get: 0xf07b6, set: 0xffffffff },
-    web.Member { name: "webdriver", kind: 1, len: 0, flags: 0, get: 0xf07b8, set: 0xffffffff },
+    web.Member { name: "language", kind: 1, len: 0, flags: 0, get: 0xf07a2, set: 0xffffffff },
+    web.Member { name: "languages", kind: 1, len: 0, flags: 0, get: 0xf07a4, set: 0xffffffff },
+    web.Member { name: "onLine", kind: 1, len: 0, flags: 0, get: 0xf07a6, set: 0xffffffff },
+    web.Member { name: "registerProtocolHandler", kind: 0, len: 2, flags: 128, get: 0xf07a8, set: 0xffffffff },
+    web.Member { name: "unregisterProtocolHandler", kind: 0, len: 2, flags: 128, get: 0xf07a9, set: 0xffffffff },
+    web.Member { name: "cookieEnabled", kind: 1, len: 0, flags: 0, get: 0xf07aa, set: 0xffffffff },
+    web.Member { name: "plugins", kind: 1, len: 0, flags: 0, get: 0xf07ac, set: 0xffffffff },
+    web.Member { name: "mimeTypes", kind: 1, len: 0, flags: 0, get: 0xf07ae, set: 0xffffffff },
+    web.Member { name: "javaEnabled", kind: 0, len: 0, flags: 0, get: 0xf07b0, set: 0xffffffff },
+    web.Member { name: "pdfViewerEnabled", kind: 1, len: 0, flags: 0, get: 0xf07b1, set: 0xffffffff },
+    web.Member { name: "hardwareConcurrency", kind: 1, len: 0, flags: 0, get: 0xf07b3, set: 0xffffffff },
+    web.Member { name: "webdriver", kind: 1, len: 0, flags: 0, get: 0xf07b5, set: 0xffffffff },
     web.Member { name: "storage", kind: 1, len: 0, flags: 128, get: 0x130010, set: 0xffffffff },
     // RadioNodeList
-    web.Member { name: "value", kind: 1, len: 0, flags: 0, get: 0xf07ba, set: 0xf07bb },
+    web.Member { name: "value", kind: 1, len: 0, flags: 0, get: 0xf07b7, set: 0xf07b8 },
     // Permissions
-    web.Member { name: "query", kind: 0, len: 1, flags: 0, get: 0xf07c4, set: 0xffffffff },
+    web.Member { name: "query", kind: 0, len: 1, flags: 0, get: 0xf07c1, set: 0xffffffff },
+    // Plugin
+    web.Member { name: "name", kind: 1, len: 0, flags: 0, get: 0xf07c2, set: 0xffffffff },
+    web.Member { name: "description", kind: 1, len: 0, flags: 0, get: 0xf07c4, set: 0xffffffff },
+    web.Member { name: "filename", kind: 1, len: 0, flags: 0, get: 0xf07c6, set: 0xffffffff },
+    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf07c8, set: 0xffffffff },
+    web.Member { name: "item", kind: 0, len: 1, flags: 0, get: 0xf07ca, set: 0xffffffff },
+    web.Member { name: "namedItem", kind: 0, len: 1, flags: 0, get: 0xf07cb, set: 0xffffffff },
     // PluginArray
-    web.Member { name: "refresh", kind: 0, len: 0, flags: 0, get: 0xf07cf, set: 0xffffffff },
-    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf07d0, set: 0xffffffff },
-    web.Member { name: "item", kind: 0, len: 1, flags: 0, get: 0xf07d2, set: 0xffffffff },
-    web.Member { name: "namedItem", kind: 0, len: 1, flags: 0, get: 0xf07d3, set: 0xffffffff },
+    web.Member { name: "refresh", kind: 0, len: 0, flags: 0, get: 0xf07cc, set: 0xffffffff },
+    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf07cd, set: 0xffffffff },
+    web.Member { name: "item", kind: 0, len: 1, flags: 0, get: 0xf07cf, set: 0xffffffff },
+    web.Member { name: "namedItem", kind: 0, len: 1, flags: 0, get: 0xf07d0, set: 0xffffffff },
     // PushManager
-    web.Member { name: "supportedContentEncodings", kind: 1, len: 0, flags: 1, get: 0xf07d4, set: 0xffffffff },
-    web.Member { name: "subscribe", kind: 0, len: 0, flags: 0, get: 0xf07d6, set: 0xffffffff },
-    web.Member { name: "getSubscription", kind: 0, len: 0, flags: 0, get: 0xf07d7, set: 0xffffffff },
-    web.Member { name: "permissionState", kind: 0, len: 0, flags: 0, get: 0xf07d8, set: 0xffffffff },
+    web.Member { name: "supportedContentEncodings", kind: 1, len: 0, flags: 1, get: 0xf07d1, set: 0xffffffff },
+    web.Member { name: "subscribe", kind: 0, len: 0, flags: 0, get: 0xf07d3, set: 0xffffffff },
+    web.Member { name: "getSubscription", kind: 0, len: 0, flags: 0, get: 0xf07d4, set: 0xffffffff },
+    web.Member { name: "permissionState", kind: 0, len: 0, flags: 0, get: 0xf07d5, set: 0xffffffff },
     // PushSubscription
-    web.Member { name: "endpoint", kind: 1, len: 0, flags: 0, get: 0xf07d9, set: 0xffffffff },
-    web.Member { name: "expirationTime", kind: 1, len: 0, flags: 0, get: 0xf07db, set: 0xffffffff },
-    web.Member { name: "options", kind: 1, len: 0, flags: 0, get: 0xf07dd, set: 0xffffffff },
-    web.Member { name: "getKey", kind: 0, len: 1, flags: 0, get: 0xf07df, set: 0xffffffff },
-    web.Member { name: "unsubscribe", kind: 0, len: 0, flags: 0, get: 0xf07e0, set: 0xffffffff },
-    web.Member { name: "toJSON", kind: 0, len: 0, flags: 0, get: 0xf07e1, set: 0xffffffff },
+    web.Member { name: "endpoint", kind: 1, len: 0, flags: 0, get: 0xf07d6, set: 0xffffffff },
+    web.Member { name: "expirationTime", kind: 1, len: 0, flags: 0, get: 0xf07d8, set: 0xffffffff },
+    web.Member { name: "options", kind: 1, len: 0, flags: 0, get: 0xf07da, set: 0xffffffff },
+    web.Member { name: "getKey", kind: 0, len: 1, flags: 0, get: 0xf07dc, set: 0xffffffff },
+    web.Member { name: "unsubscribe", kind: 0, len: 0, flags: 0, get: 0xf07dd, set: 0xffffffff },
+    web.Member { name: "toJSON", kind: 0, len: 0, flags: 0, get: 0xf07de, set: 0xffffffff },
     // PushSubscriptionOptions
-    web.Member { name: "userVisibleOnly", kind: 1, len: 0, flags: 0, get: 0xf07e2, set: 0xffffffff },
-    web.Member { name: "applicationServerKey", kind: 1, len: 0, flags: 0, get: 0xf07e4, set: 0xffffffff },
+    web.Member { name: "userVisibleOnly", kind: 1, len: 0, flags: 0, get: 0xf07df, set: 0xffffffff },
+    web.Member { name: "applicationServerKey", kind: 1, len: 0, flags: 0, get: 0xf07e1, set: 0xffffffff },
     // Selection
-    web.Member { name: "anchorNode", kind: 1, len: 0, flags: 0, get: 0xf07e6, set: 0xffffffff },
-    web.Member { name: "anchorOffset", kind: 1, len: 0, flags: 0, get: 0xf07e8, set: 0xffffffff },
-    web.Member { name: "focusNode", kind: 1, len: 0, flags: 0, get: 0xf07ea, set: 0xffffffff },
-    web.Member { name: "focusOffset", kind: 1, len: 0, flags: 0, get: 0xf07ec, set: 0xffffffff },
-    web.Member { name: "isCollapsed", kind: 1, len: 0, flags: 0, get: 0xf07ee, set: 0xffffffff },
-    web.Member { name: "rangeCount", kind: 1, len: 0, flags: 0, get: 0xf07f0, set: 0xffffffff },
-    web.Member { name: "type", kind: 1, len: 0, flags: 0, get: 0xf07f2, set: 0xffffffff },
-    web.Member { name: "direction", kind: 1, len: 0, flags: 0, get: 0xf07f4, set: 0xffffffff },
-    web.Member { name: "getRangeAt", kind: 0, len: 1, flags: 0, get: 0xf07f6, set: 0xffffffff },
-    web.Member { name: "addRange", kind: 0, len: 1, flags: 0, get: 0xf07f7, set: 0xffffffff },
-    web.Member { name: "removeRange", kind: 0, len: 1, flags: 0, get: 0xf07f8, set: 0xffffffff },
-    web.Member { name: "removeAllRanges", kind: 0, len: 0, flags: 0, get: 0xf07f9, set: 0xffffffff },
-    web.Member { name: "empty", kind: 0, len: 0, flags: 0, get: 0xf07fa, set: 0xffffffff },
-    web.Member { name: "getComposedRanges", kind: 0, len: 0, flags: 0, get: 0xf07fb, set: 0xffffffff },
-    web.Member { name: "collapse", kind: 0, len: 1, flags: 0, get: 0xf07fc, set: 0xffffffff },
-    web.Member { name: "setPosition", kind: 0, len: 1, flags: 0, get: 0xf07fd, set: 0xffffffff },
-    web.Member { name: "collapseToStart", kind: 0, len: 0, flags: 0, get: 0xf07fe, set: 0xffffffff },
-    web.Member { name: "collapseToEnd", kind: 0, len: 0, flags: 0, get: 0xf07ff, set: 0xffffffff },
-    web.Member { name: "extend", kind: 0, len: 1, flags: 0, get: 0xf0800, set: 0xffffffff },
-    web.Member { name: "setBaseAndExtent", kind: 0, len: 4, flags: 0, get: 0xf0801, set: 0xffffffff },
-    web.Member { name: "selectAllChildren", kind: 0, len: 1, flags: 0, get: 0xf0802, set: 0xffffffff },
-    web.Member { name: "modify", kind: 0, len: 0, flags: 0, get: 0xf0803, set: 0xffffffff },
-    web.Member { name: "deleteFromDocument", kind: 0, len: 0, flags: 0, get: 0xf0804, set: 0xffffffff },
-    web.Member { name: "containsNode", kind: 0, len: 1, flags: 0, get: 0xf0805, set: 0xffffffff },
-    web.Member { name: "toString", kind: 0, len: 0, flags: 0, get: 0xf0806, set: 0xffffffff },
-    web.Member { name: "baseNode", kind: 1, len: 0, flags: 0, get: 0x900be, set: 0xffffffff },
-    web.Member { name: "baseOffset", kind: 1, len: 0, flags: 0, get: 0x900c0, set: 0xffffffff },
-    web.Member { name: "extentNode", kind: 1, len: 0, flags: 0, get: 0x900c2, set: 0xffffffff },
-    web.Member { name: "extentOffset", kind: 1, len: 0, flags: 0, get: 0x900c4, set: 0xffffffff },
+    web.Member { name: "anchorNode", kind: 1, len: 0, flags: 0, get: 0xf07e3, set: 0xffffffff },
+    web.Member { name: "anchorOffset", kind: 1, len: 0, flags: 0, get: 0xf07e5, set: 0xffffffff },
+    web.Member { name: "focusNode", kind: 1, len: 0, flags: 0, get: 0xf07e7, set: 0xffffffff },
+    web.Member { name: "focusOffset", kind: 1, len: 0, flags: 0, get: 0xf07e9, set: 0xffffffff },
+    web.Member { name: "isCollapsed", kind: 1, len: 0, flags: 0, get: 0xf07eb, set: 0xffffffff },
+    web.Member { name: "rangeCount", kind: 1, len: 0, flags: 0, get: 0xf07ed, set: 0xffffffff },
+    web.Member { name: "type", kind: 1, len: 0, flags: 0, get: 0xf07ef, set: 0xffffffff },
+    web.Member { name: "direction", kind: 1, len: 0, flags: 0, get: 0xf07f1, set: 0xffffffff },
+    web.Member { name: "getRangeAt", kind: 0, len: 1, flags: 0, get: 0xf07f3, set: 0xffffffff },
+    web.Member { name: "addRange", kind: 0, len: 1, flags: 0, get: 0xf07f4, set: 0xffffffff },
+    web.Member { name: "removeRange", kind: 0, len: 1, flags: 0, get: 0xf07f5, set: 0xffffffff },
+    web.Member { name: "removeAllRanges", kind: 0, len: 0, flags: 0, get: 0xf07f6, set: 0xffffffff },
+    web.Member { name: "empty", kind: 0, len: 0, flags: 0, get: 0xf07f7, set: 0xffffffff },
+    web.Member { name: "getComposedRanges", kind: 0, len: 0, flags: 0, get: 0xf07f8, set: 0xffffffff },
+    web.Member { name: "collapse", kind: 0, len: 1, flags: 0, get: 0xf07f9, set: 0xffffffff },
+    web.Member { name: "setPosition", kind: 0, len: 1, flags: 0, get: 0xf07fa, set: 0xffffffff },
+    web.Member { name: "collapseToStart", kind: 0, len: 0, flags: 0, get: 0xf07fb, set: 0xffffffff },
+    web.Member { name: "collapseToEnd", kind: 0, len: 0, flags: 0, get: 0xf07fc, set: 0xffffffff },
+    web.Member { name: "extend", kind: 0, len: 1, flags: 0, get: 0xf07fd, set: 0xffffffff },
+    web.Member { name: "setBaseAndExtent", kind: 0, len: 4, flags: 0, get: 0xf07fe, set: 0xffffffff },
+    web.Member { name: "selectAllChildren", kind: 0, len: 1, flags: 0, get: 0xf07ff, set: 0xffffffff },
+    web.Member { name: "modify", kind: 0, len: 0, flags: 0, get: 0xf0800, set: 0xffffffff },
+    web.Member { name: "deleteFromDocument", kind: 0, len: 0, flags: 0, get: 0xf0801, set: 0xffffffff },
+    web.Member { name: "containsNode", kind: 0, len: 1, flags: 0, get: 0xf0802, set: 0xffffffff },
+    web.Member { name: "toString", kind: 0, len: 0, flags: 0, get: 0xf0803, set: 0xffffffff },
+    web.Member { name: "baseNode", kind: 1, len: 0, flags: 0, get: 0x900c8, set: 0xffffffff },
+    web.Member { name: "baseOffset", kind: 1, len: 0, flags: 0, get: 0x900ca, set: 0xffffffff },
+    web.Member { name: "extentNode", kind: 1, len: 0, flags: 0, get: 0x900cc, set: 0xffffffff },
+    web.Member { name: "extentOffset", kind: 1, len: 0, flags: 0, get: 0x900ce, set: 0xffffffff },
     // TextTrackCueList
-    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf0807, set: 0xffffffff },
-    web.Member { name: "getCueById", kind: 0, len: 1, flags: 0, get: 0xf0809, set: 0xffffffff },
+    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf0804, set: 0xffffffff },
+    web.Member { name: "getCueById", kind: 0, len: 1, flags: 0, get: 0xf0806, set: 0xffffffff },
     // TimeRanges
-    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf080a, set: 0xffffffff },
-    web.Member { name: "start", kind: 0, len: 1, flags: 0, get: 0xf080c, set: 0xffffffff },
-    web.Member { name: "end", kind: 0, len: 1, flags: 0, get: 0xf080d, set: 0xffffffff },
+    web.Member { name: "length", kind: 1, len: 0, flags: 0, get: 0xf0807, set: 0xffffffff },
+    web.Member { name: "start", kind: 0, len: 1, flags: 0, get: 0xf0809, set: 0xffffffff },
+    web.Member { name: "end", kind: 0, len: 1, flags: 0, get: 0xf080a, set: 0xffffffff },
     // UserActivation
-    web.Member { name: "hasBeenActive", kind: 1, len: 0, flags: 0, get: 0xf080e, set: 0xffffffff },
-    web.Member { name: "isActive", kind: 1, len: 0, flags: 0, get: 0xf0810, set: 0xffffffff },
+    web.Member { name: "hasBeenActive", kind: 1, len: 0, flags: 0, get: 0xf080b, set: 0xffffffff },
+    web.Member { name: "isActive", kind: 1, len: 0, flags: 0, get: 0xf080d, set: 0xffffffff },
     // ValidityState
-    web.Member { name: "valueMissing", kind: 1, len: 0, flags: 0, get: 0xf0812, set: 0xffffffff },
-    web.Member { name: "typeMismatch", kind: 1, len: 0, flags: 0, get: 0xf0814, set: 0xffffffff },
-    web.Member { name: "patternMismatch", kind: 1, len: 0, flags: 0, get: 0xf0816, set: 0xffffffff },
-    web.Member { name: "tooLong", kind: 1, len: 0, flags: 0, get: 0xf0818, set: 0xffffffff },
-    web.Member { name: "tooShort", kind: 1, len: 0, flags: 0, get: 0xf081a, set: 0xffffffff },
-    web.Member { name: "rangeUnderflow", kind: 1, len: 0, flags: 0, get: 0xf081c, set: 0xffffffff },
-    web.Member { name: "rangeOverflow", kind: 1, len: 0, flags: 0, get: 0xf081e, set: 0xffffffff },
-    web.Member { name: "stepMismatch", kind: 1, len: 0, flags: 0, get: 0xf0820, set: 0xffffffff },
-    web.Member { name: "badInput", kind: 1, len: 0, flags: 0, get: 0xf0822, set: 0xffffffff },
-    web.Member { name: "customError", kind: 1, len: 0, flags: 0, get: 0xf0824, set: 0xffffffff },
-    web.Member { name: "valid", kind: 1, len: 0, flags: 0, get: 0xf0826, set: 0xffffffff },
+    web.Member { name: "valueMissing", kind: 1, len: 0, flags: 0, get: 0xf080f, set: 0xffffffff },
+    web.Member { name: "typeMismatch", kind: 1, len: 0, flags: 0, get: 0xf0811, set: 0xffffffff },
+    web.Member { name: "patternMismatch", kind: 1, len: 0, flags: 0, get: 0xf0813, set: 0xffffffff },
+    web.Member { name: "tooLong", kind: 1, len: 0, flags: 0, get: 0xf0815, set: 0xffffffff },
+    web.Member { name: "tooShort", kind: 1, len: 0, flags: 0, get: 0xf0817, set: 0xffffffff },
+    web.Member { name: "rangeUnderflow", kind: 1, len: 0, flags: 0, get: 0xf0819, set: 0xffffffff },
+    web.Member { name: "rangeOverflow", kind: 1, len: 0, flags: 0, get: 0xf081b, set: 0xffffffff },
+    web.Member { name: "stepMismatch", kind: 1, len: 0, flags: 0, get: 0xf081d, set: 0xffffffff },
+    web.Member { name: "badInput", kind: 1, len: 0, flags: 0, get: 0xf081f, set: 0xffffffff },
+    web.Member { name: "customError", kind: 1, len: 0, flags: 0, get: 0xf0821, set: 0xffffffff },
+    web.Member { name: "valid", kind: 1, len: 0, flags: 0, get: 0xf0823, set: 0xffffffff },
     // VideoPlaybackQuality
-    web.Member { name: "creationTime", kind: 1, len: 0, flags: 0, get: 0xf0828, set: 0xffffffff },
-    web.Member { name: "droppedVideoFrames", kind: 1, len: 0, flags: 0, get: 0xf082a, set: 0xffffffff },
-    web.Member { name: "totalVideoFrames", kind: 1, len: 0, flags: 0, get: 0xf082c, set: 0xffffffff },
-    web.Member { name: "corruptedVideoFrames", kind: 1, len: 0, flags: 0, get: 0xf082e, set: 0xffffffff },
+    web.Member { name: "creationTime", kind: 1, len: 0, flags: 0, get: 0xf0825, set: 0xffffffff },
+    web.Member { name: "droppedVideoFrames", kind: 1, len: 0, flags: 0, get: 0xf0827, set: 0xffffffff },
+    web.Member { name: "totalVideoFrames", kind: 1, len: 0, flags: 0, get: 0xf0829, set: 0xffffffff },
+    web.Member { name: "corruptedVideoFrames", kind: 1, len: 0, flags: 0, get: 0xf082b, set: 0xffffffff },
     // ViewTransition
-    web.Member { name: "updateCallbackDone", kind: 1, len: 0, flags: 0, get: 0xf0830, set: 0xffffffff },
-    web.Member { name: "ready", kind: 1, len: 0, flags: 0, get: 0xf0832, set: 0xffffffff },
-    web.Member { name: "finished", kind: 1, len: 0, flags: 0, get: 0xf0834, set: 0xffffffff },
-    web.Member { name: "skipTransition", kind: 0, len: 0, flags: 0, get: 0xf0836, set: 0xffffffff },
+    web.Member { name: "updateCallbackDone", kind: 1, len: 0, flags: 0, get: 0xf082d, set: 0xffffffff },
+    web.Member { name: "ready", kind: 1, len: 0, flags: 0, get: 0xf082f, set: 0xffffffff },
+    web.Member { name: "finished", kind: 1, len: 0, flags: 0, get: 0xf0831, set: 0xffffffff },
+    web.Member { name: "skipTransition", kind: 0, len: 0, flags: 0, get: 0xf0833, set: 0xffffffff },
     // XMLSerializer
-    web.Member { name: "serializeToString", kind: 0, len: 1, flags: 0, get: 0xf083b, set: 0xffffffff }
+    web.Member { name: "serializeToString", kind: 0, len: 1, flags: 0, get: 0xf0838, set: 0xffffffff }
 ]
 
 pub const MEMBERS_NAVIGATION: [web.Member; 83] = [
@@ -11923,7 +11981,7 @@ pub const MEMBERS_PERFORMANCE: [web.Member; 127] = [
     web.Member { name: "now", kind: 0, len: 0, flags: 0, get: 0x120009, set: 0xffffffff },
     web.Member { name: "timeOrigin", kind: 1, len: 0, flags: 0, get: 0x12000a, set: 0xffffffff },
     web.Member { name: "toJSON", kind: 0, len: 0, flags: 0, get: 0x12000c, set: 0xffffffff },
-    web.Member { name: "memory", kind: 1, len: 0, flags: 0, get: 0x900c6, set: 0xffffffff },
+    web.Member { name: "memory", kind: 1, len: 0, flags: 0, get: 0x900d0, set: 0xffffffff },
     web.Member { name: "getEntries", kind: 0, len: 0, flags: 0, get: 0x12000d, set: 0xffffffff },
     web.Member { name: "getEntriesByType", kind: 0, len: 1, flags: 0, get: 0x12000e, set: 0xffffffff },
     web.Member { name: "getEntriesByName", kind: 0, len: 1, flags: 0, get: 0x12000f, set: 0xffffffff },
@@ -12386,12 +12444,12 @@ pub const MEMBERS_SVG: [web.Member; 707] = [
     web.Member { name: "ontouchcancel", kind: 1, len: 0, flags: 0, get: 0x2053a, set: 0x2053b },
     web.Member { name: "onselectstart", kind: 1, len: 0, flags: 0, get: 0x2053c, set: 0x2053d },
     web.Member { name: "onselectionchange", kind: 1, len: 0, flags: 0, get: 0x2053e, set: 0x2053f },
-    web.Member { name: "dataset", kind: 1, len: 0, flags: 0, get: 0xf0840, set: 0xffffffff },
-    web.Member { name: "nonce", kind: 1, len: 0, flags: 0, get: 0xf0842, set: 0xf0843 },
+    web.Member { name: "dataset", kind: 1, len: 0, flags: 0, get: 0xf083d, set: 0xffffffff },
+    web.Member { name: "nonce", kind: 1, len: 0, flags: 0, get: 0xf083f, set: 0xf0840 },
     web.Member { name: "autofocus", kind: 1, len: 0, flags: 0, get: 0x10366, set: 0x10367 },
-    web.Member { name: "tabIndex", kind: 1, len: 0, flags: 0, get: 0xf0846, set: 0x10369 },
-    web.Member { name: "focus", kind: 0, len: 0, flags: 0, get: 0xf0848, set: 0xffffffff },
-    web.Member { name: "blur", kind: 0, len: 0, flags: 0, get: 0xf0849, set: 0xffffffff },
+    web.Member { name: "tabIndex", kind: 1, len: 0, flags: 0, get: 0xf0843, set: 0x10369 },
+    web.Member { name: "focus", kind: 0, len: 0, flags: 0, get: 0xf0845, set: 0xffffffff },
+    web.Member { name: "blur", kind: 0, len: 0, flags: 0, get: 0xf0846, set: 0xffffffff },
     // SVGAnimationElement
     web.Member { name: "onbegin", kind: 1, len: 0, flags: 0, get: 0x20540, set: 0x20541 },
     web.Member { name: "onend", kind: 1, len: 0, flags: 0, get: 0x20542, set: 0x20543 },
@@ -12690,16 +12748,16 @@ pub const MEMBERS_SVG: [web.Member; 707] = [
     web.Member { name: "rel", kind: 1, len: 0, flags: 0, get: 0x1036e, set: 0x1036f },
     web.Member { name: "relList", kind: 1, len: 0, flags: 0, get: 0x10370, set: 0x1501a8 },
     web.Member { name: "href", kind: 1, len: 0, flags: 0, get: 0x1501ab, set: 0xffffffff },
-    web.Member { name: "origin", kind: 1, len: 0, flags: 0, get: 0xf084a, set: 0xffffffff },
-    web.Member { name: "protocol", kind: 1, len: 0, flags: 0, get: 0xf084c, set: 0xf084d },
-    web.Member { name: "username", kind: 1, len: 0, flags: 0, get: 0xf084e, set: 0xf084f },
-    web.Member { name: "password", kind: 1, len: 0, flags: 0, get: 0xf0850, set: 0xf0851 },
-    web.Member { name: "host", kind: 1, len: 0, flags: 0, get: 0xf0852, set: 0xf0853 },
-    web.Member { name: "hostname", kind: 1, len: 0, flags: 0, get: 0xf0854, set: 0xf0855 },
-    web.Member { name: "port", kind: 1, len: 0, flags: 0, get: 0xf0856, set: 0xf0857 },
-    web.Member { name: "pathname", kind: 1, len: 0, flags: 0, get: 0xf0858, set: 0xf0859 },
-    web.Member { name: "search", kind: 1, len: 0, flags: 0, get: 0xf085a, set: 0xf085b },
-    web.Member { name: "hash", kind: 1, len: 0, flags: 0, get: 0xf085c, set: 0xf085d },
+    web.Member { name: "origin", kind: 1, len: 0, flags: 0, get: 0xf0847, set: 0xffffffff },
+    web.Member { name: "protocol", kind: 1, len: 0, flags: 0, get: 0xf0849, set: 0xf084a },
+    web.Member { name: "username", kind: 1, len: 0, flags: 0, get: 0xf084b, set: 0xf084c },
+    web.Member { name: "password", kind: 1, len: 0, flags: 0, get: 0xf084d, set: 0xf084e },
+    web.Member { name: "host", kind: 1, len: 0, flags: 0, get: 0xf084f, set: 0xf0850 },
+    web.Member { name: "hostname", kind: 1, len: 0, flags: 0, get: 0xf0851, set: 0xf0852 },
+    web.Member { name: "port", kind: 1, len: 0, flags: 0, get: 0xf0853, set: 0xf0854 },
+    web.Member { name: "pathname", kind: 1, len: 0, flags: 0, get: 0xf0855, set: 0xf0856 },
+    web.Member { name: "search", kind: 1, len: 0, flags: 0, get: 0xf0857, set: 0xf0858 },
+    web.Member { name: "hash", kind: 1, len: 0, flags: 0, get: 0xf0859, set: 0xf085a },
     web.Member { name: "hreflang", kind: 1, len: 0, flags: 0, get: 0x10372, set: 0x10373 },
     web.Member { name: "type", kind: 1, len: 0, flags: 0, get: 0x10374, set: 0x10375 },
     // SVGClipPathElement
@@ -13397,7 +13455,7 @@ pub const MEMBERS_WINDOW: [web.Member; 89] = [
     web.Member { name: "profileEnd", kind: 0, len: 0, flags: 1, get: 0x1a0098, set: 0xffffffff }
 ]
 
-pub const MEMBERS_WORKERS: [web.Member; 88] = [
+pub const MEMBERS_WORKERS: [web.Member; 86] = [
     // BroadcastChannel
     web.Member { name: "name", kind: 1, len: 0, flags: 0, get: 0x1b0001, set: 0xffffffff },
     web.Member { name: "postMessage", kind: 0, len: 1, flags: 0, get: 0x1b0003, set: 0xffffffff },
@@ -13431,15 +13489,15 @@ pub const MEMBERS_WORKERS: [web.Member; 88] = [
     web.Member { name: "onrejectionhandled", kind: 1, len: 0, flags: 0, get: 0x205a8, set: 0x205a9 },
     web.Member { name: "onunhandledrejection", kind: 1, len: 0, flags: 0, get: 0x205aa, set: 0x205ab },
     web.Member { name: "fonts", kind: 1, len: 0, flags: 0, get: 0x701d7, set: 0xffffffff },
-    web.Member { name: "origin", kind: 1, len: 0, flags: 0, get: 0xf0862, set: 0xf0863 },
-    web.Member { name: "isSecureContext", kind: 1, len: 0, flags: 0, get: 0xf0864, set: 0xffffffff },
-    web.Member { name: "crossOriginIsolated", kind: 1, len: 0, flags: 0, get: 0xf0866, set: 0xffffffff },
-    web.Member { name: "reportError", kind: 0, len: 1, flags: 0, get: 0xf0868, set: 0xffffffff },
-    web.Member { name: "btoa", kind: 0, len: 1, flags: 0, get: 0xf0869, set: 0xffffffff },
-    web.Member { name: "atob", kind: 0, len: 1, flags: 0, get: 0xf086a, set: 0xffffffff },
-    web.Member { name: "queueMicrotask", kind: 0, len: 1, flags: 0, get: 0xf086f, set: 0xffffffff },
-    web.Member { name: "createImageBitmap", kind: 0, len: 1, flags: 0, get: 0xf0870, set: 0xffffffff },
-    web.Member { name: "structuredClone", kind: 0, len: 1, flags: 0, get: 0xf0871, set: 0xffffffff },
+    web.Member { name: "origin", kind: 1, len: 0, flags: 0, get: 0xf085f, set: 0xf0860 },
+    web.Member { name: "isSecureContext", kind: 1, len: 0, flags: 0, get: 0xf0861, set: 0xffffffff },
+    web.Member { name: "crossOriginIsolated", kind: 1, len: 0, flags: 0, get: 0xf0863, set: 0xffffffff },
+    web.Member { name: "reportError", kind: 0, len: 1, flags: 0, get: 0xf0865, set: 0xffffffff },
+    web.Member { name: "btoa", kind: 0, len: 1, flags: 0, get: 0xf0866, set: 0xffffffff },
+    web.Member { name: "atob", kind: 0, len: 1, flags: 0, get: 0xf0867, set: 0xffffffff },
+    web.Member { name: "queueMicrotask", kind: 0, len: 1, flags: 0, get: 0xf086c, set: 0xffffffff },
+    web.Member { name: "createImageBitmap", kind: 0, len: 1, flags: 0, get: 0xf086d, set: 0xffffffff },
+    web.Member { name: "structuredClone", kind: 0, len: 1, flags: 0, get: 0xf086e, set: 0xffffffff },
     web.Member { name: "crypto", kind: 1, len: 0, flags: 0, get: 0x6001c, set: 0xffffffff },
     web.Member { name: "fetch", kind: 0, len: 1, flags: 0, get: 0xc00b5, set: 0xffffffff },
     web.Member { name: "trustedTypes", kind: 1, len: 0, flags: 0, get: 0x100094, set: 0xffffffff },
@@ -13451,8 +13509,8 @@ pub const MEMBERS_WORKERS: [web.Member; 88] = [
     web.Member { name: "name", kind: 1, len: 0, flags: 0, get: 0x1b0031, set: 0x1b0032 },
     web.Member { name: "postMessage", kind: 0, len: 1, flags: 0, get: 0x1b0033, set: 0xffffffff },
     web.Member { name: "close", kind: 0, len: 0, flags: 0, get: 0x1b0034, set: 0xffffffff },
-    web.Member { name: "requestAnimationFrame", kind: 0, len: 1, flags: 0, get: 0xf0872, set: 0xffffffff },
-    web.Member { name: "cancelAnimationFrame", kind: 0, len: 1, flags: 0, get: 0xf0873, set: 0xffffffff },
+    web.Member { name: "requestAnimationFrame", kind: 0, len: 1, flags: 0, get: 0xf086f, set: 0xffffffff },
+    web.Member { name: "cancelAnimationFrame", kind: 0, len: 1, flags: 0, get: 0xf0870, set: 0xffffffff },
     web.Member { name: "onmessage", kind: 1, len: 0, flags: 0, get: 0x205ac, set: 0x205ad },
     web.Member { name: "onmessageerror", kind: 1, len: 0, flags: 0, get: 0x205ae, set: 0x205af },
     // SharedWorkerGlobalScope
@@ -13475,27 +13533,25 @@ pub const MEMBERS_WORKERS: [web.Member; 88] = [
     web.Member { name: "hash", kind: 1, len: 0, flags: 0, get: 0x1b0053, set: 0xffffffff },
     // WorkerNavigator
     web.Member { name: "deviceMemory", kind: 1, len: 0, flags: 128, get: 0x8005d, set: 0xffffffff },
-    web.Member { name: "permissions", kind: 1, len: 0, flags: 0, get: 0xf0874, set: 0xffffffff },
+    web.Member { name: "permissions", kind: 1, len: 0, flags: 0, get: 0xf0871, set: 0xffffffff },
     web.Member { name: "userAgentData", kind: 1, len: 0, flags: 128, get: 0x1a009b, set: 0xffffffff },
     web.Member { name: "connection", kind: 1, len: 0, flags: 0, get: 0x1a009d, set: 0xffffffff },
     web.Member { name: "locks", kind: 1, len: 0, flags: 128, get: 0x8005f, set: 0xffffffff },
     web.Member { name: "mediaCapabilities", kind: 1, len: 0, flags: 0, get: 0x80061, set: 0xffffffff },
     web.Member { name: "storage", kind: 1, len: 0, flags: 128, get: 0x1300da, set: 0xffffffff },
-    web.Member { name: "appCodeName", kind: 1, len: 0, flags: 0, get: 0xf0876, set: 0xffffffff },
-    web.Member { name: "appName", kind: 1, len: 0, flags: 0, get: 0xf0878, set: 0xffffffff },
-    web.Member { name: "appVersion", kind: 1, len: 0, flags: 0, get: 0xf087a, set: 0xffffffff },
-    web.Member { name: "platform", kind: 1, len: 0, flags: 0, get: 0xf087c, set: 0xffffffff },
-    web.Member { name: "product", kind: 1, len: 0, flags: 0, get: 0xf087e, set: 0xffffffff },
-    web.Member { name: "productSub", kind: 1, len: 0, flags: 0, get: 0xf0880, set: 0xffffffff },
-    web.Member { name: "userAgent", kind: 1, len: 0, flags: 0, get: 0xf0882, set: 0xffffffff },
-    web.Member { name: "vendor", kind: 1, len: 0, flags: 0, get: 0xf0884, set: 0xffffffff },
-    web.Member { name: "vendorSub", kind: 1, len: 0, flags: 0, get: 0xf0886, set: 0xffffffff },
-    web.Member { name: "taintEnabled", kind: 0, len: 0, flags: 0, get: 0xf0888, set: 0xffffffff },
-    web.Member { name: "oscpu", kind: 1, len: 0, flags: 0, get: 0xf0889, set: 0xffffffff },
-    web.Member { name: "language", kind: 1, len: 0, flags: 0, get: 0xf088b, set: 0xffffffff },
-    web.Member { name: "languages", kind: 1, len: 0, flags: 0, get: 0xf088d, set: 0xffffffff },
-    web.Member { name: "onLine", kind: 1, len: 0, flags: 0, get: 0xf088f, set: 0xffffffff },
-    web.Member { name: "hardwareConcurrency", kind: 1, len: 0, flags: 0, get: 0xf0891, set: 0xffffffff }
+    web.Member { name: "appCodeName", kind: 1, len: 0, flags: 0, get: 0xf0873, set: 0xffffffff },
+    web.Member { name: "appName", kind: 1, len: 0, flags: 0, get: 0xf0875, set: 0xffffffff },
+    web.Member { name: "appVersion", kind: 1, len: 0, flags: 0, get: 0xf0877, set: 0xffffffff },
+    web.Member { name: "platform", kind: 1, len: 0, flags: 0, get: 0xf0879, set: 0xffffffff },
+    web.Member { name: "product", kind: 1, len: 0, flags: 0, get: 0xf087b, set: 0xffffffff },
+    web.Member { name: "productSub", kind: 1, len: 0, flags: 0, get: 0xf087d, set: 0xffffffff },
+    web.Member { name: "userAgent", kind: 1, len: 0, flags: 0, get: 0xf087f, set: 0xffffffff },
+    web.Member { name: "vendor", kind: 1, len: 0, flags: 0, get: 0xf0881, set: 0xffffffff },
+    web.Member { name: "vendorSub", kind: 1, len: 0, flags: 0, get: 0xf0883, set: 0xffffffff },
+    web.Member { name: "language", kind: 1, len: 0, flags: 0, get: 0xf0885, set: 0xffffffff },
+    web.Member { name: "languages", kind: 1, len: 0, flags: 0, get: 0xf0887, set: 0xffffffff },
+    web.Member { name: "onLine", kind: 1, len: 0, flags: 0, get: 0xf0889, set: 0xffffffff },
+    web.Member { name: "hardwareConcurrency", kind: 1, len: 0, flags: 0, get: 0xf088b, set: 0xffffffff }
 ]
 
 pub const MEMBERS_XHR: [web.Member; 44] = [

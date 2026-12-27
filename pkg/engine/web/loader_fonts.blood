@@ -117,6 +117,12 @@ priv fn finish_font_scan(mut h: Host) {
     }
 }
 
+/// What the page's options say about the fonts it finds.
+priv fn font_rules(mut db: fonts.FontDb, o: PageOptions) {
+    db.set_fixed_family(o.fixed_font)
+    if o.identity.on { db.set_catalog(o.identity.fonts, agent_system(o.identity.user_agent)) }
+}
+
 /// The answer to `ListFonts`. Files the saved index doesn't know are read once.
 pub fn Host.fonts_listed(mut h: Host, move files: Vec<net.FontFile>, move watch: Vec<net.FontFile>, hit: bool, move saved: Vec<u8> = []) {
     let listed = now()
@@ -125,7 +131,7 @@ pub fn Host.fonts_listed(mut h: Host, move files: Vec<net.FontFile>, move watch:
         if hit {
             h.db = move cached.db
             h.db.enter_document(h.at)
-            h.db.set_fixed_family(h.o.fixed_font)
+            font_rules(mut h.db, h.o)
             h.font.files = move files
             h.font.phase = .Ready
             if h.o.timings { h.clock.add("font scan span", (listed - h.font.started) / 1000) }
@@ -177,7 +183,7 @@ priv fn save_fonts(mut h: Host) {
     let _ = db.load_index(bytes, now)
     h.db = move db
     h.db.enter_document(h.at)
-    h.db.set_fixed_family(h.o.fixed_font)
+    font_rules(mut h.db, h.o)
     h.io.send(.SaveCache { name: net.FONT_CACHE, bytes: move bytes })
     finish_font_scan(mut h)
 }
@@ -428,7 +434,7 @@ priv fn clear_web_fonts(mut h: Host) {
     h.db = fonts.FontDb.new()
     let _ = h.db.load_index(bytes, files)
     h.db.enter_document(h.at)
-    h.db.set_fixed_family(h.o.fixed_font)
+    font_rules(mut h.db, h.o)
 }
 
 priv fn snapshot_font_event(h:Host,ev:net.Event) -> bool {

@@ -198,6 +198,10 @@ priv fn page_emulate(mut c: Cdp, mut p: web.Page, op: str, v: std.json.Value) ->
         }
         "userAgentClientHints.setClientHintsOverride" => {
             p.host.tools.client_hints = j_at(v,"clientHints")
+            if c.config.identity.on {
+                if p.host.tools.client_hints.is_null() { p.host.tools.client_hints = c.config.identity.hints.clone() }
+                p.host.tools.platform = web.system_platform(j_str(p.host.tools.client_hints,"platform"))
+            }
             send_headers(c,p)
         }
         "emulation.setMediaFeaturesOverride" => {

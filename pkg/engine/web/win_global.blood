@@ -124,16 +124,20 @@ pub fn NavigatorID_user_agent(rt: js.Runtime) -> str {
     if rt.host.tools.agent.is_empty() { net.DEFAULT_USER_AGENT } else { rt.host.tools.agent.clone() }
 }
 pub fn NavigatorID_platform(rt: js.Runtime) -> str {
-    ua_text(rt,"platform",if rt.host.tools.platform.is_empty() { net.DEFAULT_PLATFORM } else { rt.host.tools.platform.clone() })
+    if !rt.host.tools.platform.is_empty() { return rt.host.tools.platform.clone() }
+    // Client hints have other names for the same systems.
+    system_platform(ua_text(rt,"platform",net.DEFAULT_PLATFORM))
 }
-pub fn NavigatorID_oscpu() -> str { if std.os.target() is .MacOs { "Intel Mac OS X 10.15" } else { net.DEFAULT_PLATFORM } }
 pub fn NavigatorID_product() -> str { "Gecko" }
 pub fn NavigatorID_product_sub() -> str { "20030107" }
-pub fn NavigatorID_vendor() -> str { "" }
+pub fn NavigatorID_vendor(rt: js.Runtime) -> str { if rt.host.o.identity.on { "Google Inc." } else { "" } }
 pub fn NavigatorID_vendor_sub() -> str { "" }
-pub fn NavigatorID_taint_enabled() -> bool { false }
 pub fn NavigatorLanguage_language(rt: js.Runtime) -> str { if rt.host.tools.language.is_empty() { "en-US" } else { rt.host.tools.language.clone() } }
-pub fn NavigatorLanguage_languages(rt: js.Runtime) -> Vec<str> { if rt.host.tools.language.is_empty() { ["en-US", "en"] } else { [rt.host.tools.language.clone()] } }
+pub fn NavigatorLanguage_languages(rt: js.Runtime) -> Vec<str> {
+    if rt.host.tools.language.is_empty() { return ["en-US", "en"] }
+    if rt.host.tools.languages.len() > 0 && rt.host.tools.languages[0] == rt.host.tools.language { return rt.host.tools.languages.clone() }
+    [rt.host.tools.language.clone()]
+}
 pub fn NavigatorOnLine_on_line(rt: js.Runtime) -> bool { !rt.host.tools.offline }
 pub fn NavigatorConcurrentHardware_hardware_concurrency(rt: js.Runtime) -> u64 { rt.host.tools.cores }
 /// Whether a program controls this page: https://w3c.github.io/webdriver/#interface.
@@ -141,15 +145,23 @@ pub fn NavigatorAutomationInformation_webdriver(rt: js.Runtime) -> bool { rt.hos
 pub fn Navigator_max_touch_points(rt: js.Runtime) -> i32 { if rt.host.tools.touch { rt.host.tools.max_touch_points } else { 0 } }
 pub fn NavigatorCookies_cookie_enabled(rt: js.Runtime) -> bool { rt.host.io.waker.is_some() }
 pub fn NavigatorPlugins_java_enabled() -> bool { false }
-pub fn NavigatorPlugins_pdf_viewer_enabled() -> bool { false }
+pub fn NavigatorPlugins_pdf_viewer_enabled(rt: js.Runtime) -> bool { rt.host.o.identity.on }
 
 pub fn Window_screen(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_SCREEN) }
 pub fn Screen_width(rt: js.Runtime) -> i32 { if rt.host.tools.desktop is .Some(size) { size.w.to_i32() } else { rt.host.o.width.to_i32() } }
 pub fn Screen_height(rt: js.Runtime) -> i32 { if rt.host.tools.desktop is .Some(size) { size.h.to_i32() } else { rt.host.o.height.to_i32() } }
-pub fn Screen_avail_width(rt: js.Runtime) -> i32 { Screen_width(rt) }
-pub fn Screen_avail_height(rt: js.Runtime) -> i32 { Screen_height(rt) }
-pub fn Screen_color_depth() -> u32 { 24 }
-pub fn Screen_pixel_depth() -> u32 { 24 }
+pub fn Screen_avail_width(rt: js.Runtime) -> i32 { let (l, _, r, _) = screen_edges(rt); Screen_width(rt) - l - r }
+pub fn Screen_avail_height(rt: js.Runtime) -> i32 { let (_, t, _, b) = screen_edges(rt); Screen_height(rt) - t - b }
+pub fn Screen_avail_left(rt: js.Runtime) -> i32 { screen_edges(rt).0 }
+pub fn Screen_avail_top(rt: js.Runtime) -> i32 { screen_edges(rt).1 }
+pub fn Screen_color_depth(rt: js.Runtime) -> u32 { rt.host.o.identity.screen.depth }
+pub fn Screen_pixel_depth(rt: js.Runtime) -> u32 { rt.host.o.identity.screen.depth }
+/// What the system keeps for itself: left, top, right and bottom. A client's own screen has none.
+priv fn screen_edges(rt: js.Runtime) -> (i32, i32, i32, i32) {
+    let s:view IdentityScreen = rt.host.o.identity.screen
+    if !rt.host.o.identity.on || Screen_width(rt) != s.width.to_i32() || Screen_height(rt) != s.height.to_i32() { return (0, 0, 0, 0) }
+    (s.left.to_i32(), s.top.to_i32(), s.right.to_i32(), s.bottom.to_i32())
+}
 pub fn Window_inner_width(mut rt: js.Runtime) -> i32 {
     if rt.host.tools.mobile && rt.host.view.parent == NO_SLOT { rt.host.ensure_layout() } else { sync_frame_viewport(mut rt.host) }
     (rt.host.inner_size().w + 0.01).to_i32()

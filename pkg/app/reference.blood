@@ -45,6 +45,7 @@ Browser control server, separate from the rendering API.
   --window-size=W,H  Initial viewport width and height
   --user-agent=TEXT  User-Agent
   --lang=TEXT  Language
+  --identity=FILE  Describe the device to pages as this JSON file does: docs/identity.md
   --proxy-server=URL  Proxy for page requests
   --no-proxy-server  Disable proxying, overriding --proxy-server
   --proxy-bypass-list=HOSTS  Hosts that skip the proxy

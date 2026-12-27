@@ -78,6 +78,8 @@ pub struct PageOptions {
     pub trace_turns: bool = false
     /// How long a page that shows something is given for answers, and again each time it gained in it, in ms.
     pub data_cap_ms: u64 = 150
+    /// The device that scripts and servers are told of.
+    pub identity: Identity = Identity {}
     /// Process resident-memory ceiling for this page. Defaults to the 768 MiB engine guard.
     pub memory_limit: u64 = js.PAGE_LIMIT
 }
@@ -515,7 +517,7 @@ pub fn Host.new(move io: net.Handle, move o: PageOptions) -> Host {
     let offline = io.offline
     let view = fresh_view(move css, size)
     let db = fonts.FontDb.new()
-    if !o.fixed_font.is_empty() { db.set_fixed_family(o.fixed_font) }
+    font_rules(mut db, o)
     Host {
         doc: dom.Document.new(), io: move io, view: move view, o: move o, at: 0
         parked: []

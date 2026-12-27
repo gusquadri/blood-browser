@@ -8,7 +8,10 @@ priv fn hint_text(v: std.json.Value, key: str) fails { DriverError } {
 
 priv fn validate_hints(v: std.json.Value) fails { DriverError } {
     let .Some(hints) = v.get_view("clientHints") else { fail invalid_arg("Missing clientHints") }
-    if hints.is_null() { return }
+    if !hints.is_null() { check_hints(hints)? }
+}
+
+priv fn check_hints(hints: std.json.Value) fails { DriverError } {
     if !hints.is_object() { fail invalid_arg("Expected client hints") }
     for key in ["architecture","bitness","model","platform","platformVersion","uaFullVersion"] {
         if hints.get_view(key).is_some() { hint_text(hints,key)? }

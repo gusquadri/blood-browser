@@ -351,12 +351,12 @@ pub fn call_cssom(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> bool {
             // Screen.colorDepth
             200 => {
                 let _ = web.bind.this_ref(mut rt, a, web.CLS_SCREEN, web.CLS_SCREEN)?
-                rt.ret = web.bind.uint(web.Screen_color_depth())
+                rt.ret = web.bind.uint(web.Screen_color_depth(rt))
             }
             // Screen.pixelDepth
             202 => {
                 let _ = web.bind.this_ref(mut rt, a, web.CLS_SCREEN, web.CLS_SCREEN)?
-                rt.ret = web.bind.uint(web.Screen_pixel_depth())
+                rt.ret = web.bind.uint(web.Screen_pixel_depth(rt))
             }
             // VisualViewport.offsetLeft
             204 => {

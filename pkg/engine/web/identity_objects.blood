@@ -1,0 +1,191 @@
+/// What scripts find in Chrome and nowhere else: the names of its PDF viewer, its voices and `window.chrome`.
+/// All of it is empty or missing without an identity.
+namespace web
+
+pub struct Plugin { priv n: u32 = 0 }
+pub struct MimeType { priv n: u32 = 0 }
+pub struct SpeechSynthesisVoice { priv n: u32 = 0 }
+
+/// The one viewer goes by each name that pages have ever looked for: https://html.spec.whatwg.org/#pdf-viewing-support.
+priv const PDF_PLUGINS: [str; 5] = ["PDF Viewer", "Chrome PDF Viewer", "Chromium PDF Viewer", "Microsoft Edge PDF Viewer", "WebKit built-in PDF"]
+priv const PDF_TYPES: [str; 2] = ["application/pdf", "text/pdf"]
+
+/// Objects that stay the same however often a script asks.
+priv struct IdentityObjects {
+    plugins: Vec<Handle> = []
+    types: Vec<Handle> = []
+    voices: Vec<js.Root> = []
+}
+
+priv fn pdf_plugin(mut rt: js.Runtime, n: u32) -> Handle {
+    if !rt.host.o.identity.on || n >= 5 { return NO_HANDLE }
+    if rt.host.platform.realm.objects.plugins.is_empty() {
+        for i in 0..5u32 {
+            let h = add_plugin(mut rt, Plugin { n: i })
+            let v = wrap_plugin(mut rt, h)
+            let _ = rt.root(v)
+            rt.host.platform.realm.objects.plugins.push(h)
+        }
+    }
+    rt.host.platform.realm.objects.plugins[n.to_u64()]
+}
+
+priv fn pdf_type(mut rt: js.Runtime, n: u32) -> Handle {
+    if !rt.host.o.identity.on || n >= 2 { return NO_HANDLE }
+    if rt.host.platform.realm.objects.types.is_empty() {
+        for i in 0..2u32 {
+            let h = add_mime_type(mut rt, MimeType { n: i })
+            let v = wrap_mime_type(mut rt, h)
+            let _ = rt.root(v)
+            rt.host.platform.realm.objects.types.push(h)
+        }
+    }
+    rt.host.platform.realm.objects.types[n.to_u64()]
+}
+
+priv fn pdf_type_named(mut rt: js.Runtime, name: str) -> Handle {
+    for i in 0..2u64 { if PDF_TYPES[i] == name { return pdf_type(mut rt, i.to_u32()) } }
+    NO_HANDLE
+}
+
+priv fn pdf_type_names(rt: js.Runtime) -> Vec<str> { if rt.host.o.identity.on { ["application/pdf", "text/pdf"] } else { [] } }
+
+pub fn NavigatorPlugins_plugins(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_PLUGIN_ARRAY) }
+pub fn NavigatorPlugins_mime_types(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_MIME_TYPE_ARRAY) }
+pub fn PluginArray_refresh() {}
+pub fn PluginArray_length(rt: js.Runtime) -> u32 { if rt.host.o.identity.on { 5 } else { 0 } }
+pub fn PluginArray_item(mut rt: js.Runtime, index: u32) -> Handle { pdf_plugin(mut rt, index) }
+pub fn PluginArray_named_item(mut rt: js.Runtime, name: str) -> Handle {
+    for i in 0..5u64 { if PDF_PLUGINS[i] == name { return pdf_plugin(mut rt, i.to_u32()) } }
+    NO_HANDLE
+}
+pub fn PluginArray_named_keys(rt: js.Runtime) -> Vec<str> {
+    let out: Vec<str> = []
+    if rt.host.o.identity.on { for name in PDF_PLUGINS { out.push(base.own(name)) } }
+    out
+}
+pub fn MimeTypeArray_length(rt: js.Runtime) -> u32 { if rt.host.o.identity.on { 2 } else { 0 } }
+pub fn MimeTypeArray_item(mut rt: js.Runtime, index: u32) -> Handle { pdf_type(mut rt, index) }
+pub fn MimeTypeArray_named_item(mut rt: js.Runtime, name: str) -> Handle { pdf_type_named(mut rt, name) }
+pub fn MimeTypeArray_named_keys(rt: js.Runtime) -> Vec<str> { pdf_type_names(rt) }
+
+pub fn Plugin_name(rt: js.Runtime, this: Handle) -> str { base.own(PDF_PLUGINS[rt.host.slots.plugin.at[this.ix].n.to_u64()]) }
+pub fn Plugin_description(this: Handle) -> str { "Portable Document Format" }
+pub fn Plugin_filename(this: Handle) -> str { "internal-pdf-viewer" }
+pub fn Plugin_length(this: Handle) -> u32 { 2 }
+pub fn Plugin_item(mut rt: js.Runtime, this: Handle, index: u32) -> Handle { pdf_type(mut rt, index) }
+pub fn Plugin_named_item(mut rt: js.Runtime, this: Handle, name: str) -> Handle { pdf_type_named(mut rt, name) }
+pub fn Plugin_named_keys(rt: js.Runtime, this: Handle) -> Vec<str> { pdf_type_names(rt) }
+
+pub fn MimeType_type(rt: js.Runtime, this: Handle) -> str { base.own(PDF_TYPES[rt.host.slots.mime_type.at[this.ix].n.to_u64()]) }
+pub fn MimeType_description(this: Handle) -> str { "Portable Document Format" }
+pub fn MimeType_suffixes(this: Handle) -> str { "pdf" }
+pub fn MimeType_enabled_plugin(mut rt: js.Runtime, this: Handle) -> Handle { pdf_plugin(mut rt, 0) }
+
+// -- Voices -----------------------------------------------------------------------------------------
+pub fn SpeechSynthesis_get_voices(mut rt: js.Runtime) -> Vec<js.Value> {
+    let many = rt.host.o.identity.voices.len()
+    for i in rt.host.platform.realm.objects.voices.len()..many {
+        let h = add_speech_synthesis_voice(mut rt, SpeechSynthesisVoice { n: i.to_u32() })
+        let v = wrap_speech_synthesis_voice(mut rt, h)
+        let r = rt.root(v)
+        rt.host.platform.realm.objects.voices.push(r)
+    }
+    let out: Vec<js.Value> = []
+    for i in 0..many { let r = rt.host.platform.realm.objects.voices[i]; out.push(rt.rooted(r)) }
+    out
+}
+priv fn voice_of(rt: js.Runtime, this: Handle) -> IdentityVoice {
+    let n = rt.host.slots.speech_synthesis_voice.at[this.ix].n.to_u64()
+    if n < rt.host.o.identity.voices.len() { rt.host.o.identity.voices[n].clone() } else { IdentityVoice {} }
+}
+pub fn SpeechSynthesisVoice_voice_uri(rt: js.Runtime, this: Handle) -> str { let v = voice_of(rt, this); if v.uri == "" { v.name.clone() } else { v.uri.clone() } }
+pub fn SpeechSynthesisVoice_name(rt: js.Runtime, this: Handle) -> str { voice_of(rt, this).name.clone() }
+pub fn SpeechSynthesisVoice_lang(rt: js.Runtime, this: Handle) -> str { voice_of(rt, this).lang.clone() }
+pub fn SpeechSynthesisVoice_local_service(rt: js.Runtime, this: Handle) -> bool { voice_of(rt, this).local }
+pub fn SpeechSynthesisVoice_default(rt: js.Runtime, this: Handle) -> bool { voice_of(rt, this).default }
+
+// -- window.chrome ----------------------------------------------------------------------------------
+/// `loadTimes`, `csi` and `app`, as on any page. `runtime` is only there for extensions.
+priv fn install_chrome(mut rt: js.Runtime) {
+    let m = rt.add_mod(js.NativeMod { f: chrome_call })
+    let chrome = rt.new_object()
+    let load_times = rt.new_native_with(m, 0, "", 0, [])
+    win_put(mut rt, chrome, "loadTimes", load_times)
+    let csi = rt.new_native_with(m, 1, "", 0, [])
+    win_put(mut rt, chrome, "csi", csi)
+    let app = rt.new_object()
+    win_put(mut rt, app, "isInstalled", js.FALSE)
+    let get_details = rt.new_native_with(m, 2, "getDetails", 0, [])
+    win_put(mut rt, app, "getDetails", get_details)
+    let get_installed = rt.new_native_with(m, 3, "getIsInstalled", 0, [])
+    win_put(mut rt, app, "getIsInstalled", get_installed)
+    let install_state = rt.new_native_with(m, 4, "installState", 0, [])
+    win_put(mut rt, app, "installState", install_state)
+    let running_state = rt.new_native_with(m, 5, "runningState", 0, [])
+    win_put(mut rt, app, "runningState", running_state)
+    let installs = rt.new_object()
+    win_text(mut rt, installs, "DISABLED", "disabled")
+    win_text(mut rt, installs, "INSTALLED", "installed")
+    win_text(mut rt, installs, "NOT_INSTALLED", "not_installed")
+    win_put(mut rt, app, "InstallState", installs)
+    let runs = rt.new_object()
+    win_text(mut rt, runs, "CANNOT_RUN", "cannot_run")
+    win_text(mut rt, runs, "READY_TO_RUN", "ready_to_run")
+    win_text(mut rt, runs, "RUNNING", "running")
+    win_put(mut rt, app, "RunningState", runs)
+    win_put(mut rt, chrome, "app", app)
+    let key = rt.key("chrome")
+    rt.define_flags(rt.global(), key, chrome, js.WRITABLE | js.ENUMERABLE)
+}
+
+priv fn chrome_call(mut rt: js.Runtime, op: u32, base: u32, argc: u32) -> bool {
+    rt.ret = match op {
+        0 => chrome_load_times(mut rt)
+        1 => chrome_csi(mut rt)
+        3 => js.FALSE
+        4 => {
+            // The state goes to a callback, in a task of its own.
+            let done = rt.arg(js.Args { base, argc }, 0)
+            if rt.is_callable(done) { let state = rt.str("not_installed"); win_job(mut rt, 5, [done, state], 0) }
+            js.UNDEFINED
+        }
+        5 => rt.str("cannot_run")
+        _ => js.NULL
+    }
+    true
+}
+
+priv fn chrome_load_times(mut rt: js.Runtime) -> js.Value {
+    let o = rt.new_object()
+    let start = PerformanceTiming_navigation_start(rt).to_f64() / 1000.0
+    let commit = std.f64.max(PerformanceTiming_response_start(rt).to_f64() / 1000.0, start)
+    let content = PerformanceTiming_dom_content_loaded_event_end(rt).to_f64() / 1000.0
+    let done = PerformanceTiming_load_event_end(rt).to_f64() / 1000.0
+    win_put(mut rt, o, "requestTime", js.Value.num(start))
+    win_put(mut rt, o, "startLoadTime", js.Value.num(start))
+    win_put(mut rt, o, "commitLoadTime", js.Value.num(commit))
+    win_put(mut rt, o, "finishDocumentLoadTime", js.Value.num(content))
+    win_put(mut rt, o, "finishLoadTime", js.Value.num(done))
+    win_put(mut rt, o, "firstPaintTime", js.Value.num(if content > 0.0 { content } else { commit }))
+    win_put(mut rt, o, "firstPaintAfterLoadTime", js.Value.int(0))
+    win_text(mut rt, o, "navigationType", "Other")
+    let secure = rt.host.doc.url.starts_with("https:")
+    let flag = if secure { js.TRUE } else { js.FALSE }
+    win_put(mut rt, o, "wasFetchedViaSpdy", flag)
+    win_put(mut rt, o, "wasNpnNegotiated", flag)
+    win_text(mut rt, o, "npnNegotiatedProtocol", if secure { "h2" } else { "unknown" })
+    win_put(mut rt, o, "wasAlternateProtocolAvailable", js.FALSE)
+    win_text(mut rt, o, "connectionInfo", if secure { "h2" } else { "http/1.1" })
+    o
+}
+
+priv fn chrome_csi(mut rt: js.Runtime) -> js.Value {
+    let o = rt.new_object()
+    let start = PerformanceTiming_navigation_start(rt)
+    win_put(mut rt, o, "onloadT", js.Value.num(PerformanceTiming_dom_content_loaded_event_end(rt).to_f64()))
+    win_put(mut rt, o, "startE", js.Value.num(start.to_f64()))
+    win_put(mut rt, o, "pageT", js.Value.num(Performance_now(rt)))
+    win_put(mut rt, o, "tran", js.Value.int(15))
+    o
+}

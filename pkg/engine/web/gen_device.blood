@@ -330,7 +330,7 @@ pub fn call_device(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> bool {
             // Navigator.deviceMemory
             80 => {
                 let _ = web.bind.this_ref(mut rt, a, web.CLS_NAVIGATOR, web.CLS_NAVIGATOR)?
-                rt.ret = web.bind.number(web.Navigator_device_memory())
+                rt.ret = web.bind.number(web.Navigator_device_memory(rt))
             }
             82 => device_82(mut rt, a)?
             84 => {
@@ -359,7 +359,7 @@ pub fn call_device(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> bool {
             // WorkerNavigator.deviceMemory
             93 => {
                 let _ = web.bind.this_ref(mut rt, a, web.CLS_WORKER_NAVIGATOR, web.CLS_WORKER_NAVIGATOR)?
-                rt.ret = web.bind.number(web.WorkerNavigator_device_memory())
+                rt.ret = web.bind.number(web.WorkerNavigator_device_memory(rt))
             }
             95 => device_95(mut rt, a)?
             97 => device_97(mut rt, a)?

@@ -39,6 +39,8 @@ priv struct WindowState {
     priv positions: Map<u32, PositionWatch> = Map.new()
     priv next_position: u32 = 0
     priv detectors:Vec<js.Root> = []
+    /// identity_objects.blood.
+    priv objects: IdentityObjects = IdentityObjects {}
     /// Utterances that wait to fail: win_speech.blood.
     priv speech: Vec<js.Root> = []
     priv speech_paused: bool = false

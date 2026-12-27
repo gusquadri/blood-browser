@@ -96,6 +96,8 @@ pub linear struct Tools {
     /// What `navigator` says instead of the truth, "" for that.
     pub agent: str = ""
     pub language: str = ""
+    /// All that a client asked for, when `language` is the first of them.
+    pub languages: Vec<str> = []
     pub platform: str = ""
     pub client_hints: std.json.Value = .Null
     pub offline: bool = false

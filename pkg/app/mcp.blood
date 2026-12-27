@@ -21,7 +21,7 @@ Without --tools all tools are available. Local files and private networks are of
 
 priv fn mcp_command(args: Vec<str>) -> u8 needs { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sys } fails { ApiError, std.sys.IoError } {
     if args.contains("--help") || args.contains("-h") { std.sys.Stdio.write_out(MCP_HELP)?; return 0 }
-    let cfg = tool_config(args)?
+    let cfg = with_identity(tool_config(args)?)?
     cdp_serve(cfg)?
 }
 

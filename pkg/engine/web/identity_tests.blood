@@ -1,0 +1,115 @@
+namespace web
+
+priv const TEST_AGENT: str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+
+priv fn test_identity() -> Identity {
+    Identity {
+        user_agent: base.own(TEST_AGENT), languages: ["pt-BR", "pt", "en"]
+        screen: IdentityScreen { width: 1920, height: 1080, bottom: 48 }
+        window: IdentityWindow { bar: 87 }
+        gpu_vendor: "Google Inc. (NVIDIA)", gpu_renderer: "ANGLE (NVIDIA, Test)"
+        voices: [IdentityVoice { name: "Test Maria", lang: "pt-BR", default: true }, IdentityVoice { name: "Far", lang: "en-US", local: false }]
+    }
+}
+
+test "the brand list is the one Chrome sends for a version" {
+    assert chrome_brands("Google Chrome", 160, "160") ==
+        "[{\"brand\":\"Chromium\",\"version\":\"160\"},{\"brand\":\"Google Chrome\",\"version\":\"160\"},{\"brand\":\"Not)A;Brand\",\"version\":\"99\"}]"
+    let full = chrome_brands("Google Chrome", 160, "160.0.8195.45")
+    assert full.contains("\"99.0.0.0\"") && full.contains("\"160.0.8195.45\"")
+}
+
+test "hints follow from the user agent" {
+    let h = agent_hints(TEST_AGENT, "160.0.8195.45")
+    assert (h.get_view("platform") ?? .Null).as_str()? == "Windows"
+    assert (h.get_view("architecture") ?? .Null).as_str()? == "x86"
+    assert (h.get_view("uaFullVersion") ?? .Null).as_str()? == "160.0.8195.45"
+    assert agent_hints("Mozilla/5.0 (X11; Linux x86_64; rv:1.0) Gecko/20100101 Firefox/1.0", "").is_null()
+    let m = merged_hints(h, std.json.Value.parse("{\"platformVersion\":\"19.0.0\",\"platform\":\"Other\"}")?)
+    assert (m.get_view("platform") ?? .Null).as_str()? == "Other" && (m.get_view("platformVersion") ?? .Null).as_str()? == "19.0.0"
+    assert (m.get_view("brands") ?? .Null).len() == 3
+}
+
+test "an identity is completed, and one that contradicts itself is refused" {
+    let d = test_identity()
+    let wrong = d.complete()
+    assert wrong == "" && d.on && d.platform == "Win32"
+    assert d.window.width == 1920 && d.window.height == 1032
+    let (w, h) = d.viewport()
+    assert w == 1920 && h == 945
+    let bad = test_identity()
+    bad.platform = "MacIntel"
+    assert bad.complete().contains("platform") && !bad.on
+    bad = test_identity()
+    bad.hints = std.json.Value.parse("{\"platform\":\"macOS\"}")?
+    assert bad.complete().contains("hints.platform")
+    bad = test_identity()
+    bad.hints = std.json.Value.parse("{\"uaFullVersion\":\"159.0.1.2\"}")?
+    assert bad.complete().contains("uaFullVersion")
+    bad = test_identity()
+    bad.memory = 6.0
+    assert bad.complete().contains("memory")
+    bad = test_identity()
+    bad.screen.width = 0
+    assert bad.complete().contains("screen")
+    bad = test_identity()
+    bad.window = IdentityWindow { width: 3000, height: 900 }
+    assert bad.complete().contains("window")
+}
+
+test "Accept-Language is written as Chrome does" {
+    assert test_identity().accept_language() == "pt-BR,pt;q=0.9,en;q=0.8"
+    assert accept_language("en-US") == "en-US" && accept_language("de;q=0.5") == "de;q=0.5"
+}
+
+priv fn identity_runtime() -> js.Runtime fails { js.Throw } {
+    let rt = js.Runtime.new()?
+    let d = test_identity()
+    let _ = d.complete()
+    rt.host.o.identity = move d
+    install_bindings(mut rt, false)
+    rt
+}
+
+test "a page finds what desktop Chrome has" {
+    let rt = identity_runtime()?
+    defer rt.close()
+    assert win_eval(mut rt, """
+        typeof chrome === 'object' && Object.keys(chrome).join() === 'loadTimes,csi,app' && !('runtime' in chrome) &&
+        typeof chrome.loadTimes().requestTime === 'number' && typeof chrome.csi().pageT === 'number' &&
+        chrome.app.isInstalled === false && chrome.app.getDetails() === null
+        """)? == js.TRUE
+    assert win_eval(mut rt, """
+        var p = navigator.plugins, t = navigator.mimeTypes;
+        p.length === 5 && p[0].name === 'PDF Viewer' && p['Chrome PDF Viewer'] === p[1] && p.item(9) === null &&
+        p[0].length === 2 && p[0][0].type === 'application/pdf' && t.length === 2 && t['text/pdf'].enabledPlugin.name === 'PDF Viewer' &&
+        p instanceof PluginArray && p[0] instanceof Plugin && navigator.pdfViewerEnabled && navigator.vendor === 'Google Inc.' &&
+        !('oscpu' in navigator) && !('taintEnabled' in navigator) && navigator.productSub === '20030107'
+        """)? == js.TRUE
+    assert win_eval(mut rt, """
+        var v = speechSynthesis.getVoices();
+        v.length === 2 && v[0].name === 'Test Maria' && v[0].default && v[0].voiceURI === 'Test Maria' && !v[1].localService &&
+        v[0] instanceof SpeechSynthesisVoice && speechSynthesis.getVoices()[0].lang === 'pt-BR'
+        """)? == js.TRUE
+}
+
+test "WebGL has the names of the identity's graphics card" {
+    let rt = identity_runtime()?
+    defer rt.close()
+    assert win_eval(mut rt, """
+        var g = new OffscreenCanvas(2,2).getContext('webgl'), g2 = new OffscreenCanvas(2,2).getContext('webgl2');
+        var early = g.getParameter(37446), e = g.getExtension('WEBGL_debug_renderer_info');
+        early === null && g.getError() === g.INVALID_ENUM &&
+        g.getParameter(e.UNMASKED_RENDERER_WEBGL) === 'ANGLE (NVIDIA, Test)' && g.getParameter(e.UNMASKED_VENDOR_WEBGL) === 'Google Inc. (NVIDIA)' &&
+        g.getParameter(g.VENDOR) === 'WebKit' && g.getParameter(g.RENDERER) === 'WebKit WebGL' &&
+        g.getParameter(g.VERSION) === 'WebGL 1.0 (OpenGL ES 2.0 Chromium)' && g2.getParameter(g2.VERSION) === 'WebGL 2.0 (OpenGL ES 3.0 Chromium)' &&
+        g2.getParameter(g2.SHADING_LANGUAGE_VERSION) === 'WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)' && g.getParameter(g.MAX_TEXTURE_SIZE) >= 4096
+        """)? == js.TRUE
+}
+
+test "without an identity the browser says what it is" {
+    let rt = js.Runtime.new()?
+    defer rt.close()
+    install_bindings(mut rt, false)
+    assert win_eval(mut rt, "typeof chrome === 'undefined' && navigator.plugins.length === 0 && speechSynthesis.getVoices().length === 0")? == js.TRUE
+}

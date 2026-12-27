@@ -26,7 +26,7 @@ priv fn normalize_proxy_server(value: str) -> str {
 
 /// Only these launch switches also consume a value in the next argument.
 priv fn launch_takes_value(name: str) -> bool {
-    name is "--port" | "--remote-debugging-port" | "--host" | "--token" | "--max-clients" | "--window-size" | "--user-agent" | "--proxy-server" | "--page-memory-mb"
+    name is "--port" | "--remote-debugging-port" | "--host" | "--token" | "--max-clients" | "--window-size" | "--user-agent" | "--proxy-server" | "--page-memory-mb" | "--identity"
 }
 
 /// Chrome's flags that mean something here. The many others it takes are accepted and ignored: launchers
@@ -101,6 +101,7 @@ priv fn cdp_config(args: [str], secret: str) -> CdpConfig fails { ApiError } {
             }
             "--user-agent" => c.page.user_agent = value
             "--lang" => c.page.language = value
+            "--identity" => c.identity_file = if value == "" { fail bad("--identity needs a file") } else { value }
             "--proxy-server" => if !no_proxy_server { c.page.proxy = normalize_proxy_server(value) }
             "--no-proxy-server" => no_proxy_server = true
             "--proxy-bypass-list" => c.page.no_proxy = value

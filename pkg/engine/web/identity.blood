@@ -1,0 +1,215 @@
+/// The device a page is told it runs on: `serve --cdp --identity=FILE.json` (docs/identity.md).
+///
+/// Without one every answer stays the browser's own. With one, all that a page or a server can ask
+/// comes from the same description, so that no two answers contradict each other. It reaches
+/// natives as `rt.host.o.identity`. What a client overrides later still wins.
+namespace web
+
+@derive(std.Json)
+pub struct IdentityScreen {
+    pub width: u32 = 0
+    pub height: u32 = 0
+    /// What the system keeps for itself at each edge, as a menu bar or a task bar.
+    pub left: u32 = 0
+    pub top: u32 = 0
+    pub right: u32 = 0
+    pub bottom: u32 = 0
+    pub depth: u32 = 24
+    pub scale: f64 = 1.0
+}
+
+@derive(std.Json)
+pub struct IdentityWindow {
+    pub x: i32 = 0
+    pub y: i32 = 0
+    /// The whole window, tab strip and address bar included.
+    pub width: u32 = 0
+    pub height: u32 = 0
+    /// How much of the height is above the page.
+    pub bar: u32 = 0
+}
+
+@derive(std.Json)
+pub struct IdentityVoice {
+    pub name: str = ""
+    pub lang: str = ""
+    /// "" for the same as `name`.
+    pub uri: str = ""
+    pub local: bool = true
+    pub default: bool = false
+}
+
+@derive(std.Json)
+pub struct Identity {
+    /// Set by `Identity.complete`, not by the file.
+    pub on: bool = false
+    pub user_agent: str = ""
+    /// `navigator.platform`, as `Win32`. "" for what the user agent says.
+    pub platform: str = ""
+    pub languages: Vec<str> = []
+    /// Members of `NavigatorUAData.getHighEntropyValues` and `brands`. Those missing come from the user agent.
+    pub hints: std.json.Value = .Null
+    pub cores: u64 = 8
+    pub memory: f64 = 8.0
+    pub touch_points: i32 = 0
+    /// An IANA name. "" for the zone of this machine.
+    pub timezone: str = ""
+    /// Latitude, longitude and accuracy in metres. Empty for none.
+    pub place: Vec<f64> = []
+    pub screen: IdentityScreen = IdentityScreen {}
+    pub window: IdentityWindow = IdentityWindow {}
+    /// `WEBGL_debug_renderer_info`.
+    pub gpu_vendor: str = ""
+    pub gpu_renderer: str = ""
+    /// Families that count as installed. Empty for those of this machine.
+    pub fonts: Vec<str> = []
+    pub voices: Vec<IdentityVoice> = []
+}
+
+/// The system a user agent string names, in the words of client hints. "" when it names none.
+pub fn agent_system(agent: str) -> str {
+    if agent.contains("Android") { "Android" }
+    else if agent.contains("Windows NT") { "Windows" }
+    else if agent.contains("CrOS") { "Chrome OS" }
+    else if agent.contains("Macintosh") { "macOS" }
+    else if agent.contains("Linux") { "Linux" }
+    else { "" }
+}
+
+/// `navigator.platform` where client hints name `system`.
+pub fn system_platform(system: str) -> str {
+    match system {
+        "Windows" => "Win32"
+        "macOS" => "MacIntel"
+        "Linux" => "Linux x86_64"
+        "Chrome OS" => "Linux x86_64"
+        "Android" => "Linux armv81"
+        _ => base.own(system)
+    }
+}
+
+/// The version behind `mark` in a user agent: "160.0.0.0" for `Chrome/`.
+priv fn agent_version(agent: str, mark: str) -> str {
+    let at = agent.find(mark) ?? return ""
+    let rest = agent[at + mark.len()..]
+    base.own(rest[..rest.find(" ") ?? rest.len()])
+}
+
+/// The brand list Chrome `major` sends, in its order: a made-up brand, the engine and the product take
+/// turns so that nobody relies on a position (components/embedder_support/user_agent_utils.cc).
+pub fn chrome_brands(product: str, major: u32, version: str) -> str {
+    let marks = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"]
+    let (a, b) = ((major % 11).to_u64(), ((major + 1) % 11).to_u64())
+    let greased = ["8", "99", "24"]
+    let old = greased[(major % 3).to_u64()].clone()
+    let whole = version.contains(".")
+    let made = "{\"brand\":\"Not${marks[a]}A${marks[b]}Brand\",\"version\":\"$old${if whole { ".0.0.0" } else { "" }}\"}"
+    let engine = "{\"brand\":\"Chromium\",\"version\":${std.json.encode(base.own(version))}}"
+    let own = "{\"brand\":${std.json.encode(base.own(product))},\"version\":${std.json.encode(base.own(version))}}"
+    match major % 6 {
+        0 => "[$made,$engine,$own]"
+        1 => "[$made,$own,$engine]"
+        2 => "[$engine,$made,$own]"
+        3 => "[$own,$made,$engine]"
+        4 => "[$engine,$own,$made]"
+        _ => "[$own,$engine,$made]"
+    }
+}
+
+/// The client hints that go with a Chrome user agent. Null for any other.
+pub fn agent_hints(agent: str, full: str) -> std.json.Value {
+    let version = agent_version(agent, "Chrome/")
+    let major = (std.num.parse_u64(version[..version.find(".") ?? version.len()]) ?? return .Null).to_u32()
+    let product = if agent.contains("Edg/") { "Microsoft Edge" } else if agent.contains("HeadlessChrome/") { "HeadlessChrome" } else { "Google Chrome" }
+    let whole = if full == "" { version.clone() } else { base.own(full) }
+    let system = agent_system(agent)
+    let mobile = agent.contains(" Mobile ")
+    let text = "{\"brands\":${chrome_brands(product, major, "$major")},\"fullVersionList\":${chrome_brands(product, major, whole)},\"uaFullVersion\":${std.json.encode(whole)}"
+    text.push(",\"platform\":${std.json.encode(system)},\"mobile\":$mobile,\"wow64\":false,\"bitness\":\"64\",\"model\":\"\",\"formFactors\":[\"${if mobile { "Mobile" } else { "Desktop" }}\"]")
+    text.push(",\"architecture\":\"${if system is "macOS" | "Android" { "arm" } else { "x86" }}\"}")
+    std.json.Value.parse(text) ?? .Null
+}
+
+/// The members of `over`, and those of `under` that it doesn't have.
+pub fn merged_hints(under: std.json.Value, over: std.json.Value) -> std.json.Value {
+    if !over.is_object() { return under.clone() }
+    if !under.is_object() { return over.clone() }
+    let parts: Vec<str> = []
+    if over is .Object { keys, values } { for i in 0..keys.len() { parts.push("${std.json.encode(base.own(keys.get(i)))}:${values.get(i).encode()}") } }
+    if under is .Object { keys, values } {
+        for i in 0..keys.len() {
+            if over.get_view(keys.get(i)).is_none() { parts.push("${std.json.encode(base.own(keys.get(i)))}:${values.get(i).encode()}") }
+        }
+    }
+    std.json.Value.parse("{${std.text.join(parts, ",")}}") ?? over.clone()
+}
+
+/// Fill in what follows from the rest. The answer says what contradicts itself, "" when nothing does.
+pub fn Identity.complete(mut d: Identity) -> str {
+    if d.user_agent == "" { return "user_agent is missing" }
+    for i in 0..d.user_agent.len() { let c = d.user_agent.byte(i); if c < ' ' || c > '~' { return "user_agent must be printable ASCII" } }
+    let system = agent_system(d.user_agent)
+    let said = if d.hints.get_view("uaFullVersion") is .Some(v) { v.as_str() ?? "" } else { "" }
+    let known = agent_hints(d.user_agent, said)
+    if known.is_object() {
+        if d.hints.get_view("platform") is .Some(v) && (v.as_str() ?? "") != system { return "hints.platform differs from the system in user_agent, $system" }
+        let major = agent_version(d.user_agent, "Chrome/")
+        if said != "" && said.split(".")[0] != major.split(".")[0] { return "hints.uaFullVersion differs from the version in user_agent, $major" }
+        d.hints = merged_hints(known, d.hints)
+    }
+    if d.platform == "" { d.platform = system_platform(system) }
+    if system != "" && !(system is "Linux" | "Android" | "Chrome OS") && d.platform != system_platform(system) { return "platform differs from the system in user_agent, $system" }
+    if d.languages.is_empty() { d.languages = ["en-US", "en"] }
+    for tag in d.languages {
+        if tag == "" { return "languages has an empty entry" }
+        for i in 0..tag.len() { let c = tag.byte(i) | 32; if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || tag.byte(i) == '-') { return "languages has $tag" } }
+    }
+    if !(d.cores >= 1 && d.cores <= 512) { return "cores must be 1 to 512" }
+    let sizes: [f64; 8] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+    let known_size = false
+    for size in sizes { if d.memory == size { known_size = true } }
+    if !known_size { return "memory must be a power of two from 0.25 to 32" }
+    if !(d.touch_points >= 0 && d.touch_points <= 256) { return "touch_points must be 0 to 256" }
+    if !(d.place.len() is 0 | 2 | 3) { return "place is [latitude, longitude, accuracy]" }
+    if d.place.len() == 2 { d.place.push(100.0) }
+    if d.place.len() == 3 && !(std.f64.abs(d.place[0]) <= 90.0 && std.f64.abs(d.place[1]) <= 180.0 && d.place[2] >= 0.0) { return "place is off the globe" }
+    let s = d.screen.clone()
+    if s.width > 32767 || s.height > 32767 || s.left > 4096 || s.top > 4096 || s.right > 4096 || s.bottom > 4096 { return "screen is too large" }
+    if s.width == 0 || s.height == 0 || s.left + s.right >= s.width || s.top + s.bottom >= s.height { return "screen needs a width and a height larger than its edges" }
+    if !(s.scale >= 0.25 && s.scale <= 8.0) { return "screen.scale must be 0.25 to 8" }
+    if !(s.depth is 24 | 30 | 32 | 48) { return "screen.depth must be 24, 30, 32 or 48" }
+    if d.window.width == 0 || d.window.height == 0 {
+        d.window = IdentityWindow { x: s.left.to_i32(), y: s.top.to_i32(), width: s.width - s.left - s.right, height: s.height - s.top - s.bottom, bar: d.window.bar }
+    }
+    if d.window.width > s.width || d.window.height > s.height { return "window is larger than the screen" }
+    if d.window.bar >= d.window.height { return "window.bar leaves no room for the page" }
+    d.on = true
+    ""
+}
+
+/// The languages in an `Accept-Language`, without how much each counts. Never empty.
+pub fn language_tags(list: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in list.split(",") {
+        let tag = part[..part.find(";") ?? part.len()].trim()
+        if tag != "" { out.push(base.own(tag)) }
+    }
+    if out.is_empty() { out.push("en-US") }
+    out
+}
+
+/// `Accept-Language` as Chrome writes it: each language after the first counts a little less.
+pub fn accept_language(list: str) -> str {
+    if list.contains(";") || list.trim() == "" { return base.own(list) }
+    let tags = language_tags(list)
+    let out = tags[0].clone()
+    for i in 1..tags.len() { out.push(",${tags[i]};q=0.${10 - std.num.min(i, 9)}") }
+    out
+}
+pub fn Identity.accept_language(d: Identity) -> str { accept_language(std.text.join(d.languages, ",")) }
+
+/// The viewport left by the window's own bars.
+pub fn Identity.viewport(d: Identity) -> (u32, u32) { (d.window.width, d.window.height - d.window.bar) }
+
+/// How far above the page the window starts, for coordinates on the screen.
+priv fn window_bar(h: Host) -> i32 { if h.o.identity.on && !h.tools.mobile { h.o.identity.window.bar.to_i32() } else { 0 } }

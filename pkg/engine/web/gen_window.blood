@@ -208,7 +208,7 @@ pub fn call_window(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> bool {
             // SpeechSynthesis.getVoices
             79 => {
                 let _ = web.bind.this_ref(mut rt, a, web.CLS_SPEECH_SYNTHESIS, web.CLS_SPEECH_SYNTHESIS)?
-                let r = web.SpeechSynthesis_get_voices()
+                let r = web.SpeechSynthesis_get_voices(mut rt)
                 rt.ret = web.gen.from_any_list(mut rt, r)
             }
             80 => window_80(mut rt, a)?

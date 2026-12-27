@@ -12,7 +12,8 @@ priv fn emulation_command(mut c: Cdp, mut p: web.Page, session: u32, method: str
             let sh = j_num(v,"screenHeight",0.0)
             if !(sw >= 0.0 && sw <= 10000000.0 && sh >= 0.0 && sh <= 10000000.0) { fail cdp_params("Invalid screen dimensions") }
             if !c.override_screen { c.actual_screen = p.host.tools.desktop.clone() }
-            c.override_screen = sw > 0.0 && sh > 0.0
+            // Playwright repeats the viewport where it knows no screen. A device that is described has one.
+            c.override_screen = sw > 0.0 && sh > 0.0 && !(c.config.identity.on && sw == w && sh == h && !j_bool(v, "mobile", false))
             let screen: Option<base.Size> = if c.override_screen { .Some(base.Size { w:sw.to_f32(), h:sh.to_f32() }) } else { c.actual_screen.clone() }
             set_desktop(mut c, mut p, screen)
             let turn = j_at(v, "screenOrientation")
@@ -28,7 +29,8 @@ priv fn emulation_command(mut c: Cdp, mut p: web.Page, session: u32, method: str
                 if p.open_heap(p.top) is .Some(h) { web.user_turned(mut p.runtimes[h.ix]); p.close_heap(h) }
             }
             c.override_size = true
-            resize(mut c, mut p, if w == 0.0 { c.config.width.to_f32() } else { w.to_f32() }, if h == 0.0 { c.config.height.to_f32() } else { h.to_f32() }, if k <= 0.0 { 1.0 } else { k.to_f32() })
+            resize(mut c, mut p, if w == 0.0 { c.config.width.to_f32() } else { w.to_f32() }, if h == 0.0 { c.config.height.to_f32() } else { h.to_f32() }, if k <= 0.0 { c.config.identity.screen.scale.to_f32() } else { k.to_f32() })
+            outer_window(c, mut p)
         }
         "Emulation.clearDeviceMetricsOverride" => {
             if c.override_screen { let screen = c.actual_screen.clone(); set_desktop(mut c, mut p, screen) }
@@ -37,7 +39,8 @@ priv fn emulation_command(mut c: Cdp, mut p: web.Page, session: u32, method: str
             if p.host.tools.mobile { p.host.tools.mobile = false; p.host.view.phone = .None; p.host.o.width = 0.0 }
             p.host.tools.orientation = ""
             p.host.tools.orientation_angle = 0
-            resize(mut c, mut p, c.config.width.to_f32(), c.config.height.to_f32(), 1.0)
+            resize(mut c, mut p, c.config.width.to_f32(), c.config.height.to_f32(), c.config.identity.screen.scale.to_f32())
+            outer_window(c, mut p)
         }
         "Emulation.setEmulatedMedia" => {
             let media = j_str(v, "media")
@@ -171,8 +174,11 @@ priv fn media_changed(mut c: Cdp, mut p: web.Page) {
 
 priv fn set_agent(mut p: web.Page, agent: str, language: str, platform: str) {
     p.host.tools.agent = base.own(agent)
-    if language != "" { p.host.tools.language = base.own(language[..language.find(",") ?? language.len()]) }
-    p.host.tools.platform = base.own(platform)
+    if language != "" {
+        p.host.tools.languages = web.language_tags(language)
+        p.host.tools.language = p.host.tools.languages[0].clone()
+    }
+    p.host.tools.platform = if platform == "" { p.host.o.identity.platform.clone() } else { base.own(platform) }
 }
 
 priv fn set_online(mut c: Cdp, mut p: web.Page, on: bool) {
@@ -187,6 +193,8 @@ priv fn set_online(mut c: Cdp, mut p: web.Page, on: bool) {
     }
 }
 
-priv fn set_timezone(mut p: web.Page, id: str) -> bool { p.set_zone(id) }
+priv fn set_timezone(mut p: web.Page, id: str) -> bool { let zone = if id == "" { p.host.o.identity.timezone.clone() } else { base.own(id) }; p.set_zone(zone) }
 
-priv fn set_locale(mut p: web.Page, id: str) { p.host.tools.language = id.replace("_", "-") }
+priv fn set_locale(mut p: web.Page, id: str) {
+    p.host.tools.language = if id == "" && p.host.o.identity.on { p.host.o.identity.languages[0].clone() } else { id.replace("_", "-") }
+}

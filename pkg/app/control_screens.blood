@@ -56,7 +56,17 @@ priv fn display_json(d:Display, extended:bool) -> str {
 }
 
 priv fn primary_display(f:Front) -> Display {
+    if f.cfg.page.identity.on {
+        let s:view web.IdentityScreen = f.cfg.page.identity.screen
+        return Display { id:"0",width:s.width,height:s.height,l:s.left,r:s.right,t:s.top,b:s.bottom,depth:s.depth,scale:s.scale }
+    }
     Display { id:"0",width:std.num.max(f.cfg.page.width,1),height:std.num.max(f.cfg.page.height,1) }
+}
+
+priv fn first_window(page:CdpPageConfig, t:u32) -> ClientWindow {
+    let w:view web.IdentityWindow = page.identity.window
+    if page.identity.on { ClientWindow { t,x:w.x,y:w.y,width:w.width,height:w.height } }
+    else { ClientWindow { t,width:page.width,height:page.height } }
 }
 
 priv fn display_at(f:Front, home:u64, win:ClientWindow) -> Display {
@@ -225,6 +235,11 @@ priv fn apply_desktop(mut c:Cdp,mut p:web.Page,v:std.json.Value) {
     c.config.width = j_num(w,"width",800.0).to_u32()
     c.config.height = j_num(w,"height",600.0).to_u32()
     p.host.tools.outer_size = .Some(base.Size { w:c.config.width.to_f32(),h:c.config.height.to_f32() })
+    if c.config.identity.on {
+        // The window's own bars take their part of it.
+        c.config.height = std.num.max(c.config.height.saturating_sub(c.config.identity.window.bar),1)
+        outer_window(c,mut p)
+    }
     if !c.override_size {
         let scale = p.host.o.scale
         resize(mut c,mut p,c.config.width.to_f32(),c.config.height.to_f32(),scale)

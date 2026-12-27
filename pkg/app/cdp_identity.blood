@@ -1,0 +1,85 @@
+/// `--identity=FILE.json`: the device that pages are told they run on (docs/identity.md).
+namespace app
+
+priv const IDENTITY_MAX: u64 = 1_048_576
+
+/// What an identity file says, checked and completed.
+priv fn read_identity(text: str) -> web.Identity fails { ApiError } {
+    let d = std.json.decode<web.Identity>(text) ?? fail bad("--identity: not a JSON identity")
+    let wrong = d.complete()
+    if wrong != "" { fail bad("--identity: $wrong") }
+    d
+}
+
+/// Make `d` the device of every page. A window size given besides is that of the page inside.
+priv fn use_identity(mut c: CdpConfig, move d: web.Identity) fails { ApiError } {
+    if c.page.user_agent != "" { fail bad("--identity already names the user agent: leave out --user-agent") }
+    if c.page.language != "" { fail bad("--identity already names the languages: leave out --lang") }
+    if c.page.width != 800 || c.page.height != 600 {
+        d.window.width = c.page.width
+        d.window.height = c.page.height + d.window.bar
+    }
+    let (w, h) = d.viewport()
+    c.page.width = w
+    c.page.height = h
+    c.page.user_agent = d.user_agent.clone()
+    c.page.language = d.accept_language()
+    c.page.identity = move d
+}
+
+/// The configuration with the file that `--identity` names in it.
+priv fn with_identity(move c: CdpConfig) -> CdpConfig needs { std.sys.Host } fails { ApiError } {
+    if c.identity_file == "" { return c }
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(c.identity_file, IDENTITY_MAX) ?? fail bad("--identity: can't read ${c.identity_file}")
+    let d = read_identity(std.text.from_utf8_slice(bytes) ?? fail bad("--identity: not UTF-8"))?
+    use_identity(mut c, move d)?
+    c
+}
+
+/// Tell the page of its device, before anything runs in it.
+priv fn assume_identity(mut c: Cdp, mut p: web.Page) {
+    let d = c.config.identity.clone()
+    if !d.on { return }
+    set_agent(mut p, d.user_agent, std.text.join(d.languages, ","), d.platform)
+    p.host.tools.client_hints = d.hints.clone()
+    p.host.tools.cores = d.cores
+    p.host.tools.touch = d.touch_points > 0
+    p.host.tools.max_touch_points = std.num.max(d.touch_points, 1)
+    p.host.tools.automated = false
+    if d.timezone != "" { let _ = set_timezone(mut p, d.timezone) }
+    if d.place.len() == 3 { p.host.tools.place = .Some((d.place[0], d.place[1], d.place[2])) }
+    p.host.tools.window_x = d.window.x
+    p.host.tools.window_y = d.window.y
+    let screen = base.Size { w: d.screen.width.to_f32(), h: d.screen.height.to_f32() }
+    p.host.tools.desktop = .Some(screen)
+    c.actual_screen = .Some(screen)
+    outer_window(c, mut p)
+    send_headers(c, p)
+}
+
+/// The window around the viewport of an identity, whoever set that viewport.
+priv fn outer_window(c: Cdp, mut p: web.Page) {
+    let d:view web.Identity = c.config.identity
+    if !d.on { return }
+    let w = if c.override_size { p.host.o.width } else { c.config.width.to_f32() }
+    let h = if c.override_size { p.host.o.height } else { c.config.height.to_f32() }
+    p.host.tools.outer_size = .Some(base.Size { w, h: h + d.window.bar.to_f32() })
+}
+
+/// The client hints of a page whose user agent a client has set to `agent`, "" for the one it had.
+/// `given` is CDP's `userAgentMetadata`, which clients fill in part.
+priv fn agent_metadata(c: Cdp, agent: str, given: std.json.Value) -> std.json.Value {
+    let d:view web.Identity = c.config.identity
+    let whole = given.clone()
+    // The protocol's name for what scripts know as `uaFullVersion`.
+    if given.get_view("fullVersion") is .Some(v) {
+        whole = web.merged_hints(given, std.json.Value.parse("{\"uaFullVersion\":${v.encode()}}") ?? .Null)
+    }
+    if d.on && (agent == "" || agent == d.user_agent) {
+        // Playwright guesses the system's version and processor from the string and names no brand:
+        // the identity knows better.
+        return if j_at(given, "brands").is_array() { web.merged_hints(d.hints, whole) } else { d.hints.clone() }
+    }
+    if !d.on && !given.is_object() { return .Null }
+    web.merged_hints(web.agent_hints(agent, j_str(whole, "uaFullVersion")), whole)
+}

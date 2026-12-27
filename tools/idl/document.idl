@@ -194,7 +194,13 @@ interface Sanitizer {
 // ---- interface objects of what only an event or a device would give ----
 [Exposed=Window, InterfaceObjectOnly] interface Gamepad {};
 [Exposed=Window, InterfaceObjectOnly] interface GamepadButton {};
-[Exposed=Window, InterfaceObjectOnly] interface SpeechSynthesisVoice {};
+[Exposed=Window] interface SpeechSynthesisVoice {
+  readonly attribute DOMString voiceURI;
+  readonly attribute DOMString name;
+  readonly attribute DOMString lang;
+  readonly attribute boolean localService;
+  readonly attribute boolean default;
+};
 [Exposed=Window, InterfaceObjectOnly] interface BeforeInstallPromptEvent : Event {};
 [Exposed=Window] interface GamepadEvent : Event {
   constructor(DOMString type, optional GamepadEventInit eventInitDict = {});

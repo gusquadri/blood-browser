@@ -20,7 +20,6 @@ pub fn SpeechSynthesis_speaking(rt: js.Runtime) -> bool { !rt.host.platform.real
 pub fn SpeechSynthesis_paused(rt: js.Runtime) -> bool { rt.host.platform.realm.speech_paused }
 pub fn SpeechSynthesis_pause(mut rt: js.Runtime) { rt.host.platform.realm.speech_paused = true }
 pub fn SpeechSynthesis_resume(mut rt: js.Runtime) { rt.host.platform.realm.speech_paused = false }
-pub fn SpeechSynthesis_get_voices() -> Vec<js.Value> { [] }
 
 pub fn SpeechSynthesis_speak(mut rt: js.Runtime, utterance: Handle) {
     let v = wrap_speech_synthesis_utterance(mut rt, utterance)
