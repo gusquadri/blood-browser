@@ -1,0 +1,71 @@
+namespace app
+
+priv const DEVICE: str = """
+    {"user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36",
+    "languages": ["pt-BR", "pt"], "hints": {"platformVersion": "19.0.0", "uaFullVersion": "160.0.8195.45"}, "cores": 12, "memory": 16,
+    "timezone": "America/Sao_Paulo", "place": [-23.5, -46.6, 50],
+    "screen": {"width": 1920, "height": 1080, "bottom": 48}, "window": {"x": 10, "y": 20, "width": 1200, "height": 900, "bar": 87},
+    "gpu_vendor": "Google Inc. (Intel)", "gpu_renderer": "ANGLE (Intel, Test)"}
+    """
+
+test "an identity file sets the viewport, the agent and the languages" {
+    let d = read_identity(DEVICE)?
+    assert d.on && d.platform == "Win32" && d.cores == 12
+    let c = cdp_config(["serve", "--cdp"], "")?
+    use_identity(mut c, d.clone())?
+    assert c.page.width == 1200 && c.page.height == 813 && c.page.user_agent == d.user_agent && c.page.language == "pt-BR,pt;q=0.9"
+    // The size on the command line is that of the page.
+    let sized = cdp_config(["serve", "--cdp", "--window-size=1000,700"], "")?
+    use_identity(mut sized, d.clone())?
+    assert sized.page.width == 1000 && sized.page.height == 700 && sized.page.identity.window.height == 787
+}
+
+test "an identity isn't mixed with flags that say the same thing" {
+    let d = read_identity(DEVICE)?
+    let named = cdp_config(["serve", "--cdp", "--user-agent=X/1"], "")?
+    assert (try use_identity(mut named, d.clone())).is_err()
+    let spoken = cdp_config(["serve", "--cdp", "--lang=de"], "")?
+    assert (try use_identity(mut spoken, d.clone())).is_err()
+    assert (try read_identity("{")).is_err() && (try read_identity("{\"user_agent\":\"X\"}")).is_err()
+    assert (try cdp_config(["serve", "--cdp", "--identity="], "")).is_err()
+    assert cdp_config(["serve", "--cdp", "--identity=/a/b.json"], "")?.identity_file == "/a/b.json"
+}
+
+priv fn device_page(move d: web.Identity) -> Cdp {
+    Cdp {
+        id: "target", config: CdpPageConfig { identity: move d }, objects: Map.new(), functions: Map.new()
+        net: NetLog { reqs: Map.new() }, streams: Map.new(), cover: Coverage { used: Set.new() }
+        trace: Trace { events: std.bytes.Bytes.new(), before: Map.new() }, tx: std.bytes.Bytes.new(), rng: 0
+    }
+}
+
+test "what a client says of the agent is completed, and yields to the identity's own" {
+    let c = device_page(read_identity(DEVICE)?)
+    // Playwright: the same agent, a guessed system version and no brands.
+    let guess = std.json.Value.parse("{\"platform\":\"Windows\",\"platformVersion\":\"10.0\",\"architecture\":\"x86\",\"model\":\"\",\"mobile\":false}")?
+    let own = agent_metadata(c, c.config.identity.user_agent, guess)
+    assert j_str(own, "platformVersion") == "19.0.0" && j_str(own, "uaFullVersion") == "160.0.8195.45"
+    // A client that names brands means it.
+    let meant = std.json.Value.parse("{\"brands\":[{\"brand\":\"A\",\"version\":\"1\"}],\"fullVersion\":\"1.2\",\"platform\":\"Linux\"}")?
+    let told = agent_metadata(c, "", meant)
+    assert j_at(told, "brands").len() == 1 && j_str(told, "uaFullVersion") == "1.2" && j_str(told, "platform") == "Linux"
+    let bare = device_page(web.Identity {})
+    assert agent_metadata(bare, "X/1", .Null).is_null()
+    let mac = agent_metadata(bare, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36", std.json.Value.parse("{\"platformVersion\":\"15.1.0\"}")?)
+    assert j_str(mac, "platform") == "macOS" && j_str(mac, "platformVersion") == "15.1.0" && j_at(mac, "brands").len() == 3
+}
+
+test "a page sees the device from its first script on" {
+    let c = device_page(read_identity(DEVICE)?)
+    c.config.width = 1200
+    c.config.height = 813
+    let p = web.Page.open(net.Handle.offline()?, page_options_of(c.config))
+    defer p.close()
+    assume_identity(mut c, mut p)
+    let seen = p.evaluate("""
+        [navigator.platform, navigator.vendor, navigator.hardwareConcurrency, navigator.deviceMemory, navigator.language, navigator.webdriver,
+        screen.width, screen.availHeight, innerWidth, innerHeight, outerWidth, outerHeight, screenX, screenY,
+        Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.userAgentData.platform].join('|')
+        """)?
+    assert seen == "\"Win32|Google Inc.|12|16|pt-BR|false|1920|1032|1200|813|1200|900|10|20|America/Sao_Paulo|Windows\""
+}

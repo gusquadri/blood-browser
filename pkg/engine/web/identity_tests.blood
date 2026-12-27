@@ -19,15 +19,17 @@ test "the brand list is the one Chrome sends for a version" {
     assert full.contains("\"99.0.0.0\"") && full.contains("\"160.0.8195.45\"")
 }
 
+priv fn hint_text(h: std.json.Value, name: str) -> str { if h.get_view(name) is .Some(v) { v.as_str() ?? "" } else { "" } }
+
 test "hints follow from the user agent" {
     let h = agent_hints(TEST_AGENT, "160.0.8195.45")
-    assert (h.get_view("platform") ?? .Null).as_str()? == "Windows"
-    assert (h.get_view("architecture") ?? .Null).as_str()? == "x86"
-    assert (h.get_view("uaFullVersion") ?? .Null).as_str()? == "160.0.8195.45"
+    assert hint_text(h, "platform") == "Windows"
+    assert hint_text(h, "architecture") == "x86"
+    assert hint_text(h, "uaFullVersion") == "160.0.8195.45"
     assert agent_hints("Mozilla/5.0 (X11; Linux x86_64; rv:1.0) Gecko/20100101 Firefox/1.0", "").is_null()
     let m = merged_hints(h, std.json.Value.parse("{\"platformVersion\":\"19.0.0\",\"platform\":\"Other\"}")?)
-    assert (m.get_view("platform") ?? .Null).as_str()? == "Other" && (m.get_view("platformVersion") ?? .Null).as_str()? == "19.0.0"
-    assert (m.get_view("brands") ?? .Null).len() == 3
+    assert hint_text(m, "platform") == "Other" && hint_text(m, "platformVersion") == "19.0.0"
+    assert (if m.get_view("brands") is .Some(v) { v.len() } else { 0 }) == 3
 }
 
 test "an identity is completed, and one that contradicts itself is refused" {
@@ -62,7 +64,7 @@ test "Accept-Language is written as Chrome does" {
     assert accept_language("en-US") == "en-US" && accept_language("de;q=0.5") == "de;q=0.5"
 }
 
-priv fn identity_runtime() -> js.Runtime fails { js.Throw } {
+priv fn identity_runtime() -> js.Runtime fails { std.sys.IoError } {
     let rt = js.Runtime.new()?
     let d = test_identity()
     let _ = d.complete()
