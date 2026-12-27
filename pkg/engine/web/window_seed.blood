@@ -35,8 +35,9 @@ priv fn use_window_seed(mut p: Page) -> bool {
     if p.runtimes.is_empty_linear() && !p.seed.ready.is_empty_linear() && p.host.at == 0 && p.host.platform.realm.worker_cls == 0
         && p.host.doc.root == dom.PAGE && node_class(p.host.doc, dom.PAGE) == CLS_HTML_DOCUMENT {
         // The template has desktop, secure-context bindings with WebMCP
-        // disabled. Recheck even for a copy made before options arrived.
-        if p.host.tools.touch || p.host.platform.model_context { return false }
+        // disabled, and the names of no particular browser. Recheck even
+        // for a copy made before options arrived.
+        if unlike_template(p.host) { return false }
         if hides_secure(p.host) { return false }
         frame_exchange(mut p.runtimes, mut p.seed.ready)
         // Prepared before anybody knew how deep this page may go.
@@ -74,5 +75,8 @@ priv fn take_sheet(mut h: Host) -> css.UaCache {
 /// Refill at most once while waiting for a top-level response. Recheck
 /// document type, origin and device settings at use, not at request time.
 pub fn Page.prepare_navigation(mut p: Page, source: WindowSeed) {
-    if p.top == 0 && !p.host.tools.touch && !p.host.platform.model_context { source.instantiate(mut p.seed) }
+    if p.top == 0 && !unlike_template(p.host) { source.instantiate(mut p.seed) }
 }
+
+/// Whether the settings of a page give its window names that the template lacks, or take some away.
+priv fn unlike_template(h: Host) -> bool { h.tools.touch || h.platform.model_context || h.o.identity.on }

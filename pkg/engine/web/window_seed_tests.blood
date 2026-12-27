@@ -149,3 +149,22 @@ test "a prepared window cannot hide WebMCP from a feature-enabled page" {
     let tools = p.host.model_tools()
     assert tools.len() == 1 && tools[0].name == "lookup"
 }
+
+test "a prepared window never stands in for the one an identity describes" {
+    let source = WindowSeed.prepare()?
+    defer source.close()
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false })
+    defer p.close()
+    // As when the client sets the identity on a page that was already waiting for its first document.
+    p.prepare_navigation(source)
+    assert !p.seed.ready.is_empty_linear()
+    let d = test_identity()
+    let _ = d.complete()
+    p.host.o.identity = move d
+    let _ = p.set_content("<title>One</title>", "https://example.test/one")
+    let names = "[typeof GPU,typeof navigator.gpu,typeof chrome,typeof ShadowRealm,'orientation' in window]"
+    assert p.evaluate(names)? == "[\"function\",\"object\",\"object\",\"undefined\",false]"
+    p.prepare_navigation(source)
+    let _ = p.set_content("<title>Two</title>", "https://example.test/two")
+    assert p.evaluate(names)? == "[\"function\",\"object\",\"object\",\"undefined\",false]"
+}
