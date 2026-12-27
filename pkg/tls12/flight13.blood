@@ -6,14 +6,15 @@ priv fn retry13(mut c: Conn, msg: [u8], suite: u64, x: HelloExts, last: bool, mu
     at_boundary(last)?
     if c.retried { fail broken(AL_UNEXPECTED, "The server asked twice for another TLS hello.") }
     if x.psk is .Some(_) { fail broken(AL_UNSUPPORTED_EXT, "The server resumed a session in a hello retry.") }
-    let group = c.group
+    let group: u16 = 0
     if x.share is .Some(b) {
         let b2 = b
         group = get16(mut b2, msg)?
         done(b2)?
         let known = false
         for g in GROUPS { if g == group { known = true } }
-        if !known || group == c.group { fail broken(AL_ILLEGAL, "The server asked for a key exchange group that makes no sense.") }
+        // The first hello already had a share for these two.
+        if !known || group == G_HYBRID || group == G_X25519 { fail broken(AL_ILLEGAL, "The server asked for a key exchange group that makes no sense.") }
     }
     let cookie: [u8] = if x.cookie is .Some(b) {
         let b2 = b
@@ -23,7 +24,7 @@ priv fn retry13(mut c: Conn, msg: [u8], suite: u64, x: HelloExts, last: bool, mu
         if left(one) == 0 || left(one) > 32768 { fail broken(AL_DECODE, "The server sent a TLS cookie of a strange size.") }
         of(msg, one)
     } else { "" }
-    if group == c.group && cookie.len == 0 { fail broken(AL_ILLEGAL, "The server asked for the same TLS hello again.") }
+    if group == 0 && cookie.len == 0 { fail broken(AL_ILLEGAL, "The server asked for the same TLS hello again.") }
     // The first hello is replaced by its hash (RFC 8446 4.4.1).
     let alg = SUITES[suite].hash
     let n = alg.len()
@@ -50,7 +51,9 @@ priv fn accept13(mut c: Conn, msg: [u8], suite: u64, x: HelloExts, last: bool) f
     let group = get16(mut share, msg)?
     let peer = get_vec(mut share, msg, 2)?
     done(share)?
-    if group != c.group { fail broken(AL_ILLEGAL, "The server used a key exchange group nobody offered.") }
+    let shared_it = if c.group == 0 { group == G_HYBRID || group == G_X25519 } else { group == c.group }
+    if !shared_it { fail broken(AL_ILLEGAL, "The server used a key exchange group nobody offered.") }
+    c.group = group
     c.v13 = true
     c.suite = suite
     let alg = SUITES[suite].hash
@@ -64,7 +67,7 @@ priv fn accept13(mut c: Conn, msg: [u8], suite: u64, x: HelloExts, last: bool) f
         c.not_after = t.not_after
     }
     c.offer = .None
-    let shared: [u8; 48] = [0; 48]
+    let shared: [u8; 64] = [0; 64]
     let len = agree(c.seed, group, of(msg, peer), mut shared)?
     wipe(mut c.seed)
     let zeros: [u8; 48] = [0; 48]
@@ -90,6 +93,7 @@ priv fn on_extensions(mut c: Conn, msg: [u8]) fails { Error } {
     let exts = get_vec(mut r, msg, 2)?
     done(r)?
     let seen: Vec<u16> = []
+    let settings = false
     while exts.at < exts.end {
         let ty = get16(mut exts, msg)?
         let b = get_vec(mut exts, msg, 2)?
@@ -102,9 +106,21 @@ priv fn on_extensions(mut c: Conn, msg: [u8]) fails { Error } {
             }
             10 => check_pairs(msg, b)?
             16 => read_alpn(mut c, msg, b)?
+            // The server's first HTTP/2 settings. They come again in its SETTINGS frame.
+            17613 => {
+                if !offers_h2(c) { fail broken(AL_UNSUPPORTED_EXT, "The server answered a TLS extension nobody offered.") }
+                settings = true
+            }
+            // Keys for a real encrypted hello, which nobody asked for in earnest.
+            0xfe0d => {
+                let _ = get_vec(mut b, msg, 2)?
+                done(b)?
+            }
             _ => fail broken(AL_UNSUPPORTED_EXT, "The server answered a TLS extension nobody offered.")
         }
     }
+    if settings && c.alpn != "h2" { fail broken(AL_ILLEGAL, "The server sent settings for a protocol it didn't choose.") }
+    c.settings = settings
     absorb(mut c.transcript, msg)
     c.step = if c.resumed { .Fin13 } else { .Cert13 }
 }
@@ -191,6 +207,13 @@ priv fn on_finished13(mut c: Conn, msg: [u8], last: bool, mut wire: std.bytes.By
     tls.derive_secret(alg, c.secret[0..n], "c ap traffic", sum[0..n], mut ours[0..n])
     tls.derive_secret(alg, c.secret[0..n], "s ap traffic", sum[0..n], mut theirs[0..n])
     if !c.retried { push_plain(REC_CCS, 0x0303, [1], mut wire) }
+    if c.settings {
+        // We have no settings to add, but must say so.
+        let ours: [u8; 10] = [HS_ENCRYPTED_EXTENSIONS, 0, 0, 6, 0, 4, 0x44, 0xcd, 0, 0]
+        push_message(mut c, ours, mut wire)
+        absorb(mut c.transcript, ours)
+        let _ = digest(c.transcript, mut sum)
+    }
     if c.asked_cert {
         let none: [u8; 8] = [HS_CERTIFICATE, 0, 0, 4, 0, 0, 0, 0]
         push_message(mut c, none, mut wire)

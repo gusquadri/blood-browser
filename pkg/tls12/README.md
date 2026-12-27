@@ -37,16 +37,30 @@ ticket cache. Give `Conn.new` the URL's ASCII host (no IPv6 brackets), ALPN pref
 Blood's `tls.TlsHandshake` has private linear state. Its first step generates its own
 TLS 1.3 ClientHello and transcript; there is no entry point for an external hello.
 So we implement both client flights here using Blood primitives. One ClientHello
-offers both versions, with an X25519 share. No retry on an unauthenticated version
+offers both versions, with an X25519MLKEM768 and an X25519 share. No retry on an unauthenticated version
 alert, extra TCP connection or fallback to an older protocol. A TLS 1.3 HelloRetryRequest
 can change the share or supply a cookie once on the same connection.
 
-- ECDHE X25519, P-256 or P-384. TLS 1.2 ECDHE_RSA and ECDHE_ECDSA with AES-128-GCM,
+- **The ClientHello is Chrome's**, version 160: same suites, groups, signature algorithms and
+  extensions, unassigned values (RFC 8701) in the same places, and the extensions shuffled anew
+  for each connection. Its JA4 is `t13d1516h2_8daaf6152771_806a8c22fdea`. Servers judge a browser
+  by this message, and one that no browser sends gets challenges. When Chrome changes it, change
+  `SUITES`, `GROUPS`, `SIGNATURES` and `HELLO_EXTS` with it.
+- What is offered is also done, with three exceptions. The encrypted ClientHello is the decoy
+  Chrome sends when it has no keys for a server (keys that come back are ignored). OCSP
+  answers and signed certificate timestamps are asked for, checked for form and not used. ML-DSA
+  signatures are offered, but no public CA issues such certificates: a server that used one is refused.
+- X25519MLKEM768 (TLS 1.3 only), ECDHE X25519, P-256 or P-384. [mlkem.blood](mlkem.blood) is
+  ML-KEM-768 (FIPS 203), checked against OpenSSL's; its arithmetic has no secret branches or
+  indices, but nobody has measured that. TLS 1.2 ECDHE_RSA and ECDHE_ECDSA with AES-128-GCM,
   AES-256-GCM and ChaCha20-Poly1305; TLS 1.3 has the corresponding three AEAD suites.
-  RSA PKCS#1 handshake signatures are 1.2 only. RSA-PSS, P-256/P-384 ECDSA and Ed25519
-  are supported. SNI for DNS names, ALPN and downgrade sentinels. No RSA key transport,
-  compression, TLS 1.0/1.1 or CBC. The public sample showed no need for CBC, so there
-  is no CBC padding or MAC path.
+  RSA PKCS#1 handshake signatures are 1.2 only. RSA-PSS and P-256/P-384 ECDSA are supported,
+  Ed25519 isn't, as in Chrome. SNI for DNS names, ALPN and downgrade sentinels. Certificates may
+  come packed with Brotli (RFC 8879). HTTP/2 settings in the handshake (ALPS) are accepted and
+  ignored, since they come again on the connection.
+- AES-CBC with HMAC-SHA1 for RSA certificates, after every other suite, because Chrome offers it.
+  A bad MAC and bad padding are one error, and the time to find either follows the record's
+  length, to within a hash block. No record compression, TLS 1.0 or 1.1.
 - TLS 1.2 offers extended master secret and empty renegotiation_info, checks any response
   and refuses renegotiation with no_renegotiation. A full handshake with a server missing
   either extension is allowed. Only EMS sessions can resume. TLS 1.3 resumption uses
@@ -79,17 +93,17 @@ python3 pkg/tls12/tools/matrix.py /tmp/bb-tls12-probe
 python3 pkg/tls12/tools/bench.py /tmp/bb-tls12-probe
 ```
 
-29/29 package tests, 14/14 netio tests, zero package lint findings. Four fuzz tests
+29/29 package tests, 14/14 netio tests, zero package lint findings (before the hello became Chrome's; 41 package tests since). Four fuzz tests
 × 4,096 seeds passed without a trap: arbitrary streams, mutations and truncations of
 recorded flights, framed messages and DER, and protected post-handshake controls.
 This is sampled coverage, not proof for all inputs.
 
-177/177 OpenSSL cases matched expectations, including expected refusals. The matrix
+188/188 OpenSSL cases (3.6.5) matched expectations, including expected refusals. The matrix
 makes a temporary CA and runs loopback `s_server` instances. It crosses all groups
-and suites with RSA-2048, RSA-4096, P-256, P-384 and Ed25519 leaves, exercises servers
+and suites with RSA-2048, RSA-4096, P-256 and P-384 leaves, exercises servers
 offering either or both versions, SNI selection, ALPN, resumption, split reads,
 missing intermediates and bad certificates. It also checks refusal of obsolete
-versions and CBC-only servers. RSA key transport with AES-GCM is offered last (a large ad
+versions, Ed25519 certificates and CBC with SHA-256. RSA key transport is offered after ECDHE (a large ad
 exchange speaks nothing else): the secret we send is only as safe as the server's key stays secret, and
 its encryption is not constant-time. An additional netprobe smoke run
 in a temporary workspace with the test root in `net.Config.ca_files` returned HTTP 200

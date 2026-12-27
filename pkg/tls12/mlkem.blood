@@ -1,0 +1,281 @@
+/// ML-KEM-768 (FIPS 203), the post-quantum half of the X25519MLKEM768 key exchange.
+///
+/// UNAUDITED: see `package.blood`. Nothing here branches on a secret or divides one; the only
+/// secret-dependent choice is the masked one at the end of `kem_open`.
+namespace tls12
+
+priv const KEM_Q: u64 = 3329
+/// What `kem_public` appends, and what the peer sends back.
+priv const KEM_PUBLIC: u64 = 1184
+priv const KEM_SEALED: u64 = 1088
+
+/// Powers of 17 in the order the transform uses them (FIPS 203 appendix A).
+priv const ZETAS: [u16; 128] = [
+    1, 1729, 2580, 3289, 2642, 630, 1897, 848, 1062, 1919, 193, 797, 2786, 3260, 569, 1746,
+    296, 2447, 1339, 1476, 3046, 56, 2240, 1333, 1426, 2094, 535, 2882, 2393, 2879, 1974, 821,
+    289, 331, 3253, 1756, 1197, 2304, 2277, 2055, 650, 1977, 2513, 632, 2865, 33, 1320, 1915,
+    2319, 1435, 807, 452, 1438, 2868, 1534, 2402, 2647, 2617, 1481, 648, 2474, 3110, 1227, 910,
+    17, 2761, 583, 2649, 1637, 723, 2288, 1100, 1409, 2662, 3281, 233, 756, 2156, 3015, 3050,
+    1703, 1651, 2789, 1789, 1847, 952, 1461, 2687, 939, 2308, 2437, 2388, 733, 2337, 268, 641,
+    1584, 2298, 2037, 3220, 375, 2549, 2090, 1645, 1063, 319, 2773, 757, 2099, 561, 2466, 2594,
+    2804, 1092, 403, 1026, 1143, 2150, 2775, 886, 1722, 1212, 1874, 1029, 2110, 2935, 885, 2154,
+]
+
+/// 256 coefficients below q.
+priv struct Poly { priv c: [u16; 256] }
+
+priv fn poly() -> Poly { Poly { c: [0; 256] } }
+
+/// `x` below 2^24, modulo q, without a division.
+@inline
+priv fn kem_mod(x: u64) -> u64 {
+    let r = x - ((x * 5039) >> 24) * KEM_Q
+    // `r` is below 2q; take q away when that leaves something.
+    let less = r.wrapping_sub(KEM_Q)
+    less.wrapping_add(KEM_Q & 0u64.wrapping_sub(less >> 63))
+}
+
+priv fn ntt(mut p: Poly) {
+    let k: u64 = 1
+    let len: u64 = 128
+    while len >= 2 {
+        let start: u64 = 0
+        while start < 256 {
+            let z = ZETAS[k].to_u64()
+            k += 1
+            for j in start..start + len {
+                let t = kem_mod(z * p.c[j + len].to_u64())
+                let a = p.c[j].to_u64()
+                p.c[j + len] = kem_mod(a + KEM_Q - t).to_u16()
+                p.c[j] = kem_mod(a + t).to_u16()
+            }
+            start += 2 * len
+        }
+        len /= 2
+    }
+}
+
+priv fn ntt_back(mut p: Poly) {
+    let k: u64 = 127
+    let len: u64 = 2
+    while len <= 128 {
+        let start: u64 = 0
+        while start < 256 {
+            let z = ZETAS[k].to_u64()
+            k -= 1
+            for j in start..start + len {
+                let t = p.c[j].to_u64()
+                let b = p.c[j + len].to_u64()
+                p.c[j] = kem_mod(t + b).to_u16()
+                p.c[j + len] = kem_mod(z * (b + KEM_Q - t)).to_u16()
+            }
+            start += 2 * len
+        }
+        len *= 2
+    }
+    // 128^-1 modulo q.
+    for i in 0u64..256u64 { p.c[i] = kem_mod(p.c[i].to_u64() * 3303).to_u16() }
+}
+
+/// Add the product of two transformed polynomials to `out`.
+priv fn mul_add(a: Poly, b: Poly, mut out: Poly) {
+    for i in 0u64..128u64 {
+        let z = ZETAS[64 + i / 2].to_u64()
+        let gamma = if i % 2 == 0 { z } else { KEM_Q - z }
+        let a0 = a.c[2 * i].to_u64()
+        let a1 = a.c[2 * i + 1].to_u64()
+        let b0 = b.c[2 * i].to_u64()
+        let b1 = b.c[2 * i + 1].to_u64()
+        out.c[2 * i] = kem_mod(out.c[2 * i].to_u64() + kem_mod(a0 * b0) + kem_mod(kem_mod(a1 * b1) * gamma)).to_u16()
+        out.c[2 * i + 1] = kem_mod(out.c[2 * i + 1].to_u64() + kem_mod(a0 * b1) + kem_mod(a1 * b0)).to_u16()
+    }
+}
+
+priv fn add_to(mut a: Poly, b: Poly) {
+    for i in 0u64..256u64 { a.c[i] = kem_mod(a.c[i].to_u64() + b.c[i].to_u64()).to_u16() }
+}
+
+/// Entry (`row`, `col`) of the public matrix, already transformed (FIPS 203 algorithm 7).
+priv fn sample_public(rho: [u8], row: u8, col: u8) -> Poly {
+    let h = std.crypto.Shake128.new()
+    h.update(rho)
+    h.update([col, row])
+    let out = poly()
+    let n: u64 = 0
+    let b: [u8; 168] = [0; 168]
+    while n < 256 {
+        h.squeeze(mut b)
+        for i in 0u64..56u64 {
+            let x = b[3 * i].to_u16() | ((b[3 * i + 1].to_u16() & 15) << 8)
+            let y = (b[3 * i + 1].to_u16() >> 4) | (b[3 * i + 2].to_u16() << 4)
+            if x < 3329 && n < 256 { out.c[n] = x; n += 1 }
+            if y < 3329 && n < 256 { out.c[n] = y; n += 1 }
+        }
+    }
+    out
+}
+
+/// Small noise from `seed` and a counter (FIPS 203 algorithm 8, eta 2).
+priv fn sample_noise(seed: [u8], n: u8) -> Poly {
+    let h = std.crypto.Shake256.new()
+    h.update(seed)
+    h.update([n])
+    let b: [u8; 128] = [0; 128]
+    h.finish_into_wipe(mut b)
+    let out = poly()
+    for i in 0u64..128u64 {
+        for half in 0u64..2u64 {
+            let v = b[i].to_u64() >> (4 * half)
+            let x = (v & 1) + ((v >> 1) & 1)
+            let y = ((v >> 2) & 1) + ((v >> 3) & 1)
+            out.c[2 * i + half] = kem_mod(x + KEM_Q - y).to_u16()
+        }
+    }
+    wipe(mut b)
+    out
+}
+
+/// The low `bits` of every coefficient, packed (FIPS 203 algorithm 5).
+priv fn pack(p: Poly, bits: u64, mut out: std.bytes.Bytes) {
+    let acc: u64 = 0
+    let have: u64 = 0
+    for i in 0u64..256u64 {
+        acc |= p.c[i].to_u64() << have
+        have += bits
+        while have >= 8 {
+            out.push_byte((acc & 0xff).to_u8())
+            acc = acc >> 8
+            have -= 8
+        }
+    }
+}
+
+priv fn unpack(b: [u8], bits: u64) -> Poly {
+    let out = poly()
+    let acc: u64 = 0
+    let have: u64 = 0
+    let at: u64 = 0
+    let mask = (1u64 << bits) - 1
+    for i in 0u64..256u64 {
+        while have < bits {
+            acc |= b[at].to_u64() << have
+            at += 1
+            have += 8
+        }
+        out.c[i] = (acc & mask).to_u16()
+        acc = acc >> bits
+        have -= bits
+    }
+    out
+}
+
+/// Round every coefficient to `bits` bits: 2^bits / q times it. The multiplication by a rounded
+/// 2^36 / q is exact for every coefficient and every width used (`mlkem_tests.blood`).
+priv fn squeeze_to(mut p: Poly, bits: u64) {
+    let mask = (1u64 << bits) - 1
+    for i in 0u64..256u64 {
+        let x = (p.c[i].to_u64() << bits) + 1664
+        p.c[i] = (((x * 20642679) >> 36) & mask).to_u16()
+    }
+}
+
+priv fn stretch_from(mut p: Poly, bits: u64) {
+    let half = 1u64 << (bits - 1)
+    for i in 0u64..256u64 { p.c[i] = ((p.c[i].to_u64() * KEM_Q + half) >> bits).to_u16() }
+}
+
+/// The secret half of a key pair and the two seeds its public half is made of.
+priv struct KemKey {
+    priv s: [Poly; 3]
+    priv public: std.bytes.Bytes
+}
+
+/// The key pair of the 32-byte seed `d` (FIPS 203 algorithm 13).
+priv fn kem_key(d: [u8; 32]) -> KemKey {
+    let g: [u8; 64] = [0; 64]
+    let input: [u8; 33] = [0; 33]
+    for i in 0u64..32u64 { input[i] = d[i] }
+    input[32] = 3
+    std.crypto.sha3_512_into(input, mut g)
+    wipe(mut input)
+    let s: [Poly; 3] = [sample_noise(g[32..64], 0), sample_noise(g[32..64], 1), sample_noise(g[32..64], 2)]
+    for i in 0u64..3u64 { ntt(mut s[i]) }
+    let public = std.bytes.Bytes.with_capacity(KEM_PUBLIC)
+    for row in 0u64..3u64 {
+        let t = sample_noise(g[32..64], (3 + row).to_u8())
+        ntt(mut t)
+        for col in 0u64..3u64 { mul_add(sample_public(g[0..32], row.to_u8(), col.to_u8()), s[col], mut t) }
+        pack(t, 12, mut public)
+    }
+    public.push_bytes(g[0..32])
+    wipe(mut g)
+    KemKey { s, public }
+}
+
+/// Encrypt `m` to `public` with the coins `r` (FIPS 203 algorithm 14).
+priv fn kem_encrypt(public: [u8], m: [u8], r: [u8], mut out: std.bytes.Bytes) {
+    let rho = public[1152..1184]
+    let y: [Poly; 3] = [sample_noise(r, 0), sample_noise(r, 1), sample_noise(r, 2)]
+    for i in 0u64..3u64 { ntt(mut y[i]) }
+    for col in 0u64..3u64 {
+        let u = poly()
+        for row in 0u64..3u64 { mul_add(sample_public(rho, row.to_u8(), col.to_u8()), y[row], mut u) }
+        ntt_back(mut u)
+        add_to(mut u, sample_noise(r, (3 + col).to_u8()))
+        squeeze_to(mut u, 10)
+        pack(u, 10, mut out)
+    }
+    let v = poly()
+    for i in 0u64..3u64 { mul_add(unpack(public[384 * i..384 * (i + 1)], 12), y[i], mut v) }
+    ntt_back(mut v)
+    add_to(mut v, sample_noise(r, 6))
+    let bits = unpack(m, 1)
+    stretch_from(mut bits, 1)
+    add_to(mut v, bits)
+    squeeze_to(mut v, 4)
+    pack(v, 4, mut out)
+}
+
+/// The shared secret in `sealed`, which answers the key of seeds `d` and `z` (FIPS 203 algorithm 18).
+/// A changed answer gives another secret, never an error: the handshake then fails at Finished.
+priv fn kem_open(d: [u8; 32], z: [u8; 32], sealed: [u8], mut out: [u8]) requires sealed.len == 1088 && out.len == 32 {
+    let k = kem_key(d)
+    let w = poly()
+    for i in 0u64..3u64 {
+        let u = unpack(sealed[320 * i..320 * (i + 1)], 10)
+        stretch_from(mut u, 10)
+        ntt(mut u)
+        mul_add(k.s[i], u, mut w)
+    }
+    ntt_back(mut w)
+    let v = unpack(sealed[960..1088], 4)
+    stretch_from(mut v, 4)
+    for i in 0u64..256u64 { v.c[i] = kem_mod(v.c[i].to_u64() + KEM_Q - w.c[i].to_u64()).to_u16() }
+    squeeze_to(mut v, 1)
+    let m = std.bytes.Bytes.with_capacity(64)
+    pack(v, 1, mut m)
+    let hash: [u8; 32] = [0; 32]
+    std.crypto.sha3_256_into(k.public.view_of(), mut hash)
+    m.push_bytes(hash)
+    let g: [u8; 64] = [0; 64]
+    std.crypto.sha3_512_into(m.view_of(), mut g)
+    // What to answer when `sealed` isn't what an honest peer would have made of `m`.
+    let h = std.crypto.Shake256.new()
+    h.update(z)
+    h.update(sealed)
+    let other: [u8; 32] = [0; 32]
+    h.finish_into_wipe(mut other)
+    let again = std.bytes.Bytes.with_capacity(KEM_SEALED)
+    kem_encrypt(k.public.view_of(), m.view_range(0, 32), g[32..64], mut again)
+    let same: u8 = if std.crypto.ct_eq(again.view_of(), sealed) { 1 } else { 0 }
+    for i in 0u64..32u64 { out[i] = other[i] }
+    std.crypto.ct_copy_if(same, mut out, g[0..32])
+    m.zeroize()
+    wipe(mut g)
+    wipe(mut other)
+    for i in 0u64..3u64 { wipe_poly(mut k.s[i]) }
+    wipe_poly(mut w)
+    wipe_poly(mut v)
+}
+
+priv fn wipe_poly(mut p: Poly) { std.mem.volatile_zero_slice<u16>(mut p.c) }

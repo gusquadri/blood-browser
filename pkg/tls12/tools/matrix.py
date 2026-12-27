@@ -175,13 +175,18 @@ def good():
              "ECDHE-RSA-AES256-GCM-SHA384": "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
              "ECDHE-RSA-CHACHA20-POLY1305": "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"}
     ec12 = {k.replace("RSA", "ECDSA"): v.replace("RSA", "ECDSA") for k, v in rsa12.items()}
+    # Chrome offers CBC for RSA certificates only.
+    rsa12 |= {"ECDHE-RSA-AES128-SHA": "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", "ECDHE-RSA-AES256-SHA": "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA"}
     v13 = {x: x for x in ["TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"]}
     groups = {"X25519": "x25519", "P-256": "secp256r1", "P-384": "secp384r1"}
     for name in KEYS:
+        if name == "ed25519":
+            continue
         for g, gname in groups.items():
             for suite, iana in (rsa12 if name.startswith("rsa") else ec12).items():
                 job(f"1.2 {name} {suite} {g}", ["-tls1_2", *chain(name + "leaf"), "-cipher", suite, "-groups", g], BIG,
                     "ok=yes", "version=Tls12", iana, "group=" + gname)
+        for g, gname in {**groups, "X25519MLKEM768": "X25519MLKEM768"}.items():
             for suite in v13:
                 job(f"1.3 {name} {suite} {g}", ["-tls1_3", *chain(name + "leaf"), "-ciphersuites", suite, "-groups", g], BIG,
                     "ok=yes", "version=Tls13", suite, "group=" + gname)
@@ -240,9 +245,15 @@ def bad():
             job(f"{v[1:]} {t} (insecure)", [v, *srv], [*SMALL, "--insecure"], "ok=yes")
     job("RSA transport only", ["-tls1_2", *chain("rsaleaf"), "-cipher", "AES128-GCM-SHA256"], [], "suite=TLS_RSA_WITH_AES_128_GCM_SHA256")
     job("RSA transport, SHA-384", ["-tls1_2", *chain("rsaleaf"), "-cipher", "AES256-GCM-SHA384"], [], "suite=TLS_RSA_WITH_AES_256_GCM_SHA384")
-    job("RSA transport with CBC", ["-tls1_2", *chain("rsaleaf"), "-cipher", "AES128-SHA"], [], "kind=Unsupported")
-    job("ECDHE CBC only", ["-tls1_2", *chain("rsaleaf"), "-cipher", "ECDHE-RSA-AES128-SHA256"], [], "kind=Unsupported")
-    job("no common suite", ["-tls1_2", *chain("rsaleaf"), "-cipher", "AES128-SHA"], [], "kind=Unsupported", "code=40")
+    for suite, iana in {"AES128-SHA": "TLS_RSA_WITH_AES_128_CBC_SHA", "AES256-SHA": "TLS_RSA_WITH_AES_256_CBC_SHA"}.items():
+        job(f"RSA transport with CBC, {suite}", ["-tls1_2", *chain("rsaleaf"), "-cipher", suite], BIG, "ok=yes", "suite=" + iana)
+    for t, cl in {"one byte at a time": ["--slice", "1"], "resumption": ["--times", "3"]}.items():
+        job(f"CBC, {t}", ["-tls1_2", *chain("rsaleaf"), "-cipher", "ECDHE-RSA-AES128-SHA"], [*SMALL, *cl], "ok=yes")
+    job("CBC with SHA-256 only", ["-tls1_2", *chain("rsaleaf"), "-cipher", "ECDHE-RSA-AES128-SHA256"], [], "kind=Unsupported", "code=40")
+    job("CBC for ECDSA only", ["-tls1_2", *chain("p256leaf"), "-cipher", "ECDHE-ECDSA-AES128-SHA"], [], "kind=Unsupported", "code=40")
+    # Chrome doesn't take Ed25519 certificates.
+    for v in ["-tls1_2", "-tls1_3"]:
+        job(f"{v[1:]} Ed25519 certificate", [v, *chain("ed25519leaf")], [], "ok=no")
     job("TLS 1.0 only", ["-tls1", *chain("rsaleaf"), "-cipher", "ALL:@SECLEVEL=0"], [], "kind=Unsupported")
     job("TLS 1.1 only", ["-tls1_1", *chain("rsaleaf"), "-cipher", "ALL:@SECLEVEL=0"], [], "kind=Unsupported", "neither TLS 1.2 nor TLS 1.3")
     job("1.2 server, 1.3 client", ["-tls1_2", *chain("rsaleaf")], ["--only13"], "kind=Unsupported", "doesn't support TLS 1.3")

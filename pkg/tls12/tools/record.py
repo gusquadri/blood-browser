@@ -15,6 +15,8 @@ CASES = [
     ("SEALED12", ["-tls1_2", *m.chain("rsaleaf"), "-cipher", "AES256-GCM-SHA384"]),
     ("RSA13", ["-tls1_3", *m.chain("rsaleaf"), "-ciphersuites", "TLS_AES_128_GCM_SHA256", "-groups", "X25519", "-alpn", "http/1.1"]),
     ("RETRY13", ["-tls1_3", *m.chain("p256leaf"), "-ciphersuites", "TLS_AES_256_GCM_SHA384", "-groups", "P-256"]),
+    ("HYBRID13", ["-tls1_3", *m.chain("p256leaf"), "-ciphersuites", "TLS_CHACHA20_POLY1305_SHA256", "-groups", "X25519MLKEM768"]),
+    ("CBC12", ["-tls1_2", *m.chain("rsaleaf"), "-cipher", "ECDHE-RSA-AES128-SHA", "-groups", "X25519"]),
 ]
 print("""/// Made by `tools/record.py`: what `openssl s_server` sent to a client with fixed random bytes. Every
 /// case is two connections in a row, the second one resumed. The certificates are test ones.

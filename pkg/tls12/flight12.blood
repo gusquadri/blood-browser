@@ -27,9 +27,7 @@ priv fn on_key12(mut c: Conn, msg: [u8]) fails { Error } {
     let code = get16(mut r, msg)?
     let sig = get_vec(mut r, msg, 2)?
     done(r)?
-    let known = false
-    for g in GROUPS { if g == group { known = true } }
-    if !known { fail broken(AL_ILLEGAL, "The server used a key exchange group nobody offered.") }
+    if group != G_X25519 && group != G_P256 && group != G_P384 { fail broken(AL_ILLEGAL, "The server used a key exchange group nobody offered.") }
     let alg = signature12(code) ?? fail broken(AL_ILLEGAL, "The server signed with an algorithm nobody offered.")
     let .Some(key) = c.key else { fail broken(AL_BAD_CERT, "Missing server public key.") }
     let rsa = key is tls.PublicKey.Rsa { .. }
@@ -43,6 +41,7 @@ priv fn on_key12(mut c: Conn, msg: [u8]) fails { Error } {
     c.share = std.slice.to_vec(of(msg, peer))
     // A bad point fails here, not after our flight.
     c.shared_len = agree(c.seed, group, c.share.view_of(), mut c.shared)?
+    c.wants_status = false
     absorb(mut c.transcript, msg)
     c.step = .Done12
 }
@@ -77,7 +76,7 @@ priv fn seal12(mut c: Conn) fails { Error } {
     tls.rsa_modpow(block, e, n, mut out)
     c.group = 0
     c.share = std.slice.to_vec(out.view_of())
-    c.shared = secret
+    for i in 0u64..48u64 { c.shared[i] = secret[i] }
     c.shared_len = 48
     wipe(mut secret)
     for i in 0..block.len() { block[i] = 0 }
@@ -94,7 +93,6 @@ priv fn signature12(code: u16) -> Option<tls.SigAlg> {
         0x0804 => .Some(tls.SigAlg.RsaPss { hash: .Sha256 })
         0x0805 => .Some(tls.SigAlg.RsaPss { hash: .Sha384 })
         0x0806 => .Some(tls.SigAlg.RsaPss { hash: .Sha512 })
-        0x0807 => .Some(tls.SigAlg.Ed25519)
         _ => .None
     }
 }
@@ -114,6 +112,19 @@ priv fn on_request12(mut c: Conn, msg: [u8]) fails { Error } {
         if left(name) == 0 { fail broken(AL_DECODE, "The server sent an empty authority name.") }
     }
     c.asked_cert = true
+    c.wants_status = false
+    absorb(mut c.transcript, msg)
+}
+
+/// The OCSP answer Chrome asks for (RFC 6066 8). It must be well formed, and that is all: nothing
+/// here checks revocation.
+priv fn on_status12(mut c: Conn, msg: [u8]) fails { Error } {
+    let r = Reader_over(msg, 4)
+    let ty = get8(mut r, msg)?
+    let answer = get_vec(mut r, msg, 3)?
+    done(r)?
+    if ty != 1 || left(answer) == 0 { fail broken(AL_DECODE, "The server sent a certificate status that can't be read.") }
+    c.wants_status = false
     absorb(mut c.transcript, msg)
 }
 
@@ -166,6 +177,19 @@ priv fn on_done12(mut c: Conn, msg: [u8], last: bool, mut wire: std.bytes.Bytes)
 priv fn keys12(mut c: Conn, ours: bool) {
     let suite = SUITES[c.suite]
     let k = suite.aead.key_len()
+    if suite.cbc {
+        // Two MAC keys, two keys, and past the end of what the protocol uses, a secret of our own
+        // that makes the IVs of the records we send unpredictable.
+        let block: [u8; 136] = [0; 136]
+        prf(suite.hash, c.secret, "key expansion", c.server_random, c.client_random, mut block)
+        if ours {
+            half_set_cbc(mut c.write, suite.aead, block[40..40 + k], block[0..20], block[104..136])
+        } else {
+            half_set_cbc(mut c.read, suite.aead, block[40 + k..40 + 2 * k], block[20..40], block[104..136])
+        }
+        wipe(mut block)
+        return
+    }
     let iv: u64 = if suite.aead is .ChaCha20Poly1305 { 12 } else { 4 }
     let block: [u8; 88] = [0; 88]
     prf(suite.hash, c.secret, "key expansion", c.server_random, c.client_random, mut block[0..2 * k + 2 * iv])
