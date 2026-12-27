@@ -56,6 +56,8 @@ priv fn begin_page(mut io:Io,id:ReqId,previous:u64,move config:Config)
     if !hit && io.parked != 0 { park_page(mut io,0) }
     io.parked = 0
     if !hit { io.cache = Cache.new(config.cache_bytes,config.cache_dir) }
+    io.more_hints = []
+    io.wishes = []
     // Worker paths are captured from its environment once, before fork.
     config.home = io.config.home.clone()
     config.data_home = io.config.data_home.clone()

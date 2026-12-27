@@ -225,6 +225,8 @@ pub enum Cmd {
     /// Only changes the configured proxy. Never attach these to a request.
     ProxyLogin { user: str, password: str }
     SetHeaders(Vec<Header>)
+    /// Client hints, named in lower case, that only a server which asks for them gets.
+    SetHints(Vec<Header>)
     IgnoreCertificateErrors(bool)
     Quit
 }

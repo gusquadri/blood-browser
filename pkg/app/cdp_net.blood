@@ -607,6 +607,7 @@ priv fn send_headers(c: Cdp, p: web.Page) {
     if c.net.user_agent != "" { put_header(mut all, "User-Agent", c.net.user_agent) }
     if c.net.language != "" { put_header(mut all, "Accept-Language", web.accept_language(c.net.language)) }
     p.host.io.send(.SetHeaders(move all))
+    p.host.io.send(.SetHints(high_hint_headers(p.host.tools.client_hints)))
 }
 
 priv fn network_command(mut c: Cdp, mut p: web.Page, session: u32, method: str, v: std.json.Value) -> Option<str> fails { CdpError } {

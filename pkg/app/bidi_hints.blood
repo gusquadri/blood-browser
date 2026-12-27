@@ -34,8 +34,15 @@ priv fn check_hints(hints: std.json.Value) fails { DriverError } {
     }
 }
 
-/// Only the explicitly overridden low-entropy values go on the wire.
-/// The high-entropy fields are available from navigator.userAgentData.
+priv fn brand_list(brands: std.json.Value) -> str {
+    let entries: Vec<str> = []
+    for i in 0..brands.len() {
+        if brands.at_view(i) is .Some(item) { entries.push("${q(j_str(item,"brand"))};v=${q(j_str(item,"version"))}") }
+    }
+    std.text.join(entries,", ")
+}
+
+/// Only the explicitly overridden low-entropy values go on the wire unasked.
 priv fn hint_headers(mut headers: Vec<net.Header>, hints: std.json.Value) {
     if !hints.is_object() {
         put_header(mut headers,"Sec-CH-UA","\"blood-browser\";v=\"0\"")
@@ -43,15 +50,26 @@ priv fn hint_headers(mut headers: Vec<net.Header>, hints: std.json.Value) {
         put_header(mut headers,"Sec-CH-UA-Platform","\"Linux\"")
         return
     }
-    if hints.get_view("brands") is .Some(brands) {
-        let entries: Vec<str> = []
-        for i in 0..brands.len() {
-            if brands.at_view(i) is .Some(item) {
-                entries.push("${q(j_str(item,"brand"))};v=${q(j_str(item,"version"))}")
-            }
-        }
-        put_header(mut headers,"Sec-CH-UA",std.text.join(entries,", "))
-    }
+    if hints.get_view("brands") is .Some(brands) { put_header(mut headers,"Sec-CH-UA",brand_list(brands)) }
     if j_has(hints,"mobile") { put_header(mut headers,"Sec-CH-UA-Mobile",if j_bool(hints,"mobile",false) { "?1" } else { "?0" }) }
     if j_has(hints,"platform") { put_header(mut headers,"Sec-CH-UA-Platform",q(j_str(hints,"platform"))) }
+}
+
+/// The high-entropy values, which scripts get from navigator.userAgentData and servers when they ask.
+priv fn high_hint_headers(hints: std.json.Value) -> Vec<net.Header> {
+    let out: Vec<net.Header> = []
+    if !hints.is_object() { return out }
+    if j_has(hints,"uaFullVersion") { put_header(mut out,"sec-ch-ua-full-version",q(j_str(hints,"uaFullVersion"))) }
+    if j_has(hints,"architecture") { put_header(mut out,"sec-ch-ua-arch",q(j_str(hints,"architecture"))) }
+    if j_has(hints,"platformVersion") { put_header(mut out,"sec-ch-ua-platform-version",q(j_str(hints,"platformVersion"))) }
+    if j_has(hints,"model") { put_header(mut out,"sec-ch-ua-model",q(j_str(hints,"model"))) }
+    if j_has(hints,"bitness") { put_header(mut out,"sec-ch-ua-bitness",q(j_str(hints,"bitness"))) }
+    if j_has(hints,"wow64") { put_header(mut out,"sec-ch-ua-wow64",if j_bool(hints,"wow64",false) { "?1" } else { "?0" }) }
+    if hints.get_view("fullVersionList") is .Some(list) { put_header(mut out,"sec-ch-ua-full-version-list",brand_list(list)) }
+    if hints.get_view("formFactors") is .Some(list) {
+        let forms: Vec<str> = []
+        for i in 0..list.len() { if list.at_view(i) is .Some(x) { forms.push(q(x.as_str() ?? "")) } }
+        put_header(mut out,"sec-ch-ua-form-factors",std.text.join(forms,", "))
+    }
+    out
 }

@@ -65,6 +65,8 @@ priv struct Job {
     validation_protocol: str = ""
     validation_headers: Vec<Header> = []
     keep: Vec<CacheKeep> = []
+    /// The server got a second request because the first lacked a client hint it needs.
+    asked_again: bool = false
 }
 
 @derive(Copy, Eq, Show)
@@ -117,6 +119,9 @@ pub linear struct Io {
     jar: Jar
     cache: Cache
     permissions: Vec<PreflightPermission> = []
+    /// Client hints for servers that ask, and which did.
+    more_hints: Vec<Header> = []
+    wishes: Vec<HintWish> = []
     sockets: Vec<WsState>
     issuers: Vec<Issuer> = []
     rng: Entropy
@@ -535,6 +540,7 @@ priv fn Io.command(mut io: Io, move c: net.Cmd)
             io.config.insecure = ignore
         }
         .SetHeaders(h) => { io.config.headers = move h }
+        .SetHints(h) => { io.more_hints = move h }
         .Quit => { io.quit = true }
     }
 }

@@ -70,6 +70,8 @@ An identity changes what pages are told, not what the engine can do.
 - **TCP** is this machine's, or the proxy's. A Windows identity on a Mac without a proxy has the packets of a Mac.
 - **The address** counts most. No identity makes a datacenter's address look like a home's.
 
+Servers get the hints beyond the usual three when they ask with `Accept-CH`, and at once with `Critical-CH`. Each tab remembers that for itself; Chrome does for the whole profile.
+
 TLS and HTTP/2 follow Chrome 160 with or without an identity (`pkg/tls12/chrome_tests.blood`).
 
 ## Tests

@@ -12,6 +12,11 @@ const exe = path.resolve(process.argv[2]);
 const asked = [];
 const server = http.createServer((q, r) => {
   asked.push({ url: q.url, headers: q.headers });
+  if (q.url === '/picky') {
+    r.setHeader('accept-ch', 'Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Model');
+    r.setHeader('critical-ch', 'Sec-CH-UA-Platform-Version');
+  }
+  r.setHeader('access-control-allow-origin', '*');
   const script = q.url === '/worker.js';
   r.setHeader('content-type', script ? 'text/javascript' : 'text/html');
   r.end(script ? `postMessage((${common})())` : `<!doctype html><title>x</title><button style="position:absolute;left:300px;top:200px;width:90px;height:30px">buy</button>
@@ -96,14 +101,27 @@ async function check(page, d, plain) {
   for (const [, x, y, sx, sy, trusted] of moves) assert.deepEqual([sx - x, sy - y, trusted], [w.x, w.y + w.bar, true], plain);
 }
 
+/** A server that asks for more client hints gets them, at once if it can't do without, and nobody else does. */
+async function hints(page, d) {
+  asked.length = 0;
+  await page.goto(`${base}/picky`);
+  await page.evaluate(async other => { await fetch('/own'); await fetch(other); }, `${base.replace('127.0.0.1', 'localhost')}/other`);
+  await page.goto(`${base}/next`);
+  const more = ({ headers }) => ['full-version-list', 'platform-version', 'arch', 'model', 'bitness'].map(n => headers[`sec-ch-ua-${n}`]);
+  const own = await page.evaluate(() => navigator.userAgentData.getHighEntropyValues(['fullVersionList', 'architecture']));
+  const list = own.fullVersionList.map(b => `"${b.brand}";v="${b.version}"`).join(', ');
+  const all = [list, `"${d.hints.platformVersion}"`, `"${own.architecture}"`, '""', undefined], none = Array(5).fill(undefined);
+  assert.deepEqual(asked.filter(a => a.url !== '/favicon.ico').map(a => [a.url, more(a)]), [['/picky', none], ['/picky', all], ['/own', all], ['/other', none], ['/next', all]]);
+}
+
 let bad = 0;
 for (const [system, seed, country, timezone] of [['Windows', 'a', 'BR', 'America/Sao_Paulo'], ['macOS', 'b', 'DE', 'Europe/Berlin']]) {
   const d = identity({ system, seed, country, timezone });
   const browser = await start({ exe, identity: d });
   const ways = {
-    'Playwright, first context': async () => { const b = await chromium.connectOverCDP(browser.url); await check(await b.contexts()[0].newPage(), d); await b.close(); },
+    'Playwright, first context': async () => { const b = await chromium.connectOverCDP(browser.url); const p = await b.contexts()[0].newPage(); await check(p, d); await hints(p, d); await b.close(); },
     'Playwright, own context': async () => { const b = await chromium.connectOverCDP(browser.url); const c = await b.newContext({ viewport: null }); await check(await c.newPage(), d); await c.close(); await b.close(); },
-    Puppeteer: async () => { const b = await puppeteer.connect({ browserWSEndpoint: browser.url, defaultViewport: null }); const p = await b.newPage(); await check(p, d); await p.close(); await b.disconnect(); },
+    Puppeteer: async () => { const b = await puppeteer.connect({ browserWSEndpoint: browser.url, defaultViewport: null }); const p = await b.newPage(); await check(p, d); await p.close(); const q = await b.newPage(); await hints(q, d); await q.close(); await b.disconnect(); },
   };
   for (const [name, run] of Object.entries(ways)) {
     try { await run(); console.log(`ok   ${system}: ${name}`); } catch (e) { bad++; console.log(`FAIL ${system}: ${name}\n${e.stack}`); }

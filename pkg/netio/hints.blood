@@ -1,0 +1,49 @@
+/// `Accept-CH` and `Critical-CH`: with these a server asks for more client hints than every request
+/// carries. As in Chrome only the page's own server gets them, from its next request on, and a
+/// document whose server can't do without them is asked for once more.
+namespace net
+
+/// Servers whose wishes are remembered. The oldest go first.
+priv const HINT_SERVERS: u64 = 256
+
+pub struct HintWish { pub origin: str, pub names: Vec<str> }
+
+/// Which of the hints in `have` header `name` asks for.
+priv fn wished(headers: Vec<Header>, name: str, have: Vec<Header>) -> Vec<str> {
+    let list = header_all(headers, name)
+    let out: Vec<str> = []
+    for h in have { if header_has(list, h.name) { out.push(h.name.clone()) } }
+    out
+}
+
+/// Remember what the server of a document asks for. Answers whether the document lacked a hint that it can't do without.
+pub fn Io.hear_wishes(mut io: Io, ji: u64, headers: Vec<Header>) -> bool {
+    if io.more_hints.is_empty() || io.jobs[ji].req.dest != .Document || !has_header(headers, "accept-ch") || !is_trustworthy(io.jobs[ji].url) { return false }
+    let origin = origin_of(io.jobs[ji].url)
+    let names = wished(headers, "accept-ch", io.more_hints)
+    let vital = wished(headers, "critical-ch", io.more_hints)
+    let lacks = vital.any({ n => names.contains(n) && !has_header(io.jobs[ji].sent, n) })
+    io.wishes.retain({ w => w.origin != origin })
+    if io.wishes.len() >= HINT_SERVERS { let _ = try io.wishes.remove(0) }
+    io.wishes.push(HintWish { origin: move origin, names: move names })
+    let again = lacks && !io.jobs[ji].asked_again && io.jobs[ji].method is "GET" | "HEAD"
+    if again { io.jobs[ji].asked_again = true }
+    again
+}
+
+/// The hints that the server of this request has asked for.
+pub fn Io.wished_hints(io: Io, ji: u64) -> Vec<Header> {
+    let out: Vec<Header> = []
+    let req: view Request = io.jobs[ji].req
+    if io.wishes.is_empty() || req.dest is .Worker | .WebSocket || !is_trustworthy(io.jobs[ji].url) { return out }
+    let origin = origin_of(io.jobs[ji].url)
+    if req.dest != .Document {
+        let top = std.url.parse(if req.top.is_empty() { req.referrer.clone() } else { req.top.clone() }) ?? return out
+        if origin_of(top) != origin { return out }
+    }
+    for w in io.wishes {
+        if w.origin != origin { continue }
+        for h in io.more_hints { if w.names.contains(h.name) { out.push(h.clone()) } }
+    }
+    out
+}

@@ -1,0 +1,12 @@
+namespace net
+
+test "a server gets only the hints it names, and only those there are" {
+    let have: Vec<Header> = [Header { name: "sec-ch-ua-arch", value: "\"arm\"" }, Header { name: "sec-ch-ua-model", value: "\"\"" }, Header { name: "sec-ch-ua-bitness", value: "\"64\"" }]
+    let head: Vec<Header> = [
+        Header { name: "accept-ch", value: "Sec-CH-UA-Bitness, sec-ch-ua-arch,DPR" }, Header { name: "accept-ch", value: "Sec-CH-UA" }
+        Header { name: "critical-ch", value: "Sec-CH-UA-Model" }
+    ]
+    assert wished(head, "accept-ch", have) == ["sec-ch-ua-arch", "sec-ch-ua-bitness"]
+    assert wished(head, "critical-ch", have) == ["sec-ch-ua-model"]
+    assert wished(head, "accept-ch", []).is_empty()
+}
