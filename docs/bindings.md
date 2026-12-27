@@ -112,6 +112,8 @@ See `tools/idl/test/sample.blood` for more signatures.
   isn't the member's own name.
 - `[InterfaceObjectOnly]` exposes a class scripts name (`instanceof`, `typeof`)
   while nothing makes one. **Not** for a feature pages choose a path by.
+- `[NoInstances]` goes further: the class has all its members, and each of them
+  answers "Illegal invocation". Only for `identity.idl`.
 
 ### Left out on purpose
 
@@ -120,6 +122,10 @@ WebGPU, WebRTC, WebTransport, MediaSource, WebCodecs, XR, USB, Bluetooth, file
 pickers, push, view transitions, AudioContext. Also `Highlight` and
 `CSS.highlights`: the registry is easy, but `::highlight()` isn't painted, and
 editors and search boxes that find it no longer mark anything themselves.
+
+`tools/idl/identity.idl` is the exception. Only pages that run with an identity
+([identity.md](identity.md)) see what it declares, among it WebGPU, USB and XR:
+the names, and a machine without such a device behind them.
 
 ### Comparing with Chrome
 

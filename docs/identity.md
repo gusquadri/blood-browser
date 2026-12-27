@@ -65,7 +65,8 @@ An identity changes what pages are told, not what the engine can do.
 
 - **WebGL** has 17 extensions and textures up to 4096. Real graphics have over 30, and 16384.
 - **Canvas and WebGL pictures** are Blood's own: the same for every identity, and unlike those of any Chrome.
-- **Missing parts**: `RTCPeerConnection`, `AudioContext`, `MediaSource` and the codecs.
+- **Missing parts**: `RTCPeerConnection`, `AudioContext`, `MediaSource` and the codecs. They stay away, because a page that finds them relies on them.
+- **Devices** are never there. `navigator.gpu` exists and has no adapter, as in a Chrome without a usable graphics card, although WebGL names one. `navigator.usb`, `hid`, `serial`, `bluetooth` and `xr` find nothing, and whoever would be asked closes the question.
 - **Speed**: JavaScript is interpreted. A page that times a long loop notices.
 - **TCP** is this machine's, or the proxy's. A Windows identity on a Mac without a proxy has the packets of a Mac.
 - **The address** counts most. No identity makes a datacenter's address look like a home's.

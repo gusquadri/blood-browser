@@ -62,7 +62,10 @@ priv fn gl_report(mut rt: js.Runtime, settings: webgl.Attributes) -> js.Value {
 priv fn gl_names(mut rt: js.Runtime) {
     let m = rt.add_mod(js.NativeMod { f:gl_dispatch })
     rt.host.bindings.singletons.insert(64999,js.Value.int(m.to_i32()))
-    for id in 9u32..11 {
+    let all = rt.host.o.identity.on
+    for id in 0u32..17 {
+        // The others appear with the first context; Chrome has them from the start.
+        if !all && id != 9 && id != 10 { continue }
         let name = GL_TYPES[id]
         let key = rt.key(name)
         let get = rt.new_native(m,1100+id,"get $name",0)
@@ -92,7 +95,7 @@ priv fn gl_prototype(mut rt: js.Runtime, id: u32) -> js.Value {
     rt.set_tag(p,name)
     let ctor = rt.new_ctor(m,1000,name,0,p)
     let _ = rt.root(ctor)
-    if id < 9 || id > 10 { rt.define_global(name,ctor) }
+    if (id < 9 || id > 10) && !rt.host.o.identity.on { rt.define_global(name,ctor) }
     else { rt.host.bindings.singletons.insert(65100+id.to_u16(),ctor) }
     rt.host.bindings.singletons.insert(key,p)
     if id == 9 || id == 10 {

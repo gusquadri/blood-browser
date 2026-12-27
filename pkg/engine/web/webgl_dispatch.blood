@@ -153,6 +153,11 @@ priv fn gl_native(mut rt: js.Runtime, id: u32, a: js.Args) -> js.Value fails { j
     if name == "getParameter" && !lost && rt.host.o.identity.on && rt.host.o.identity.gpu_renderer != "" {
         let k = rt.to_number(rt.arg(a,0))?
         if gl_identity(rt,r,k,settings.two) is .Some(text) { return rt.str(text) }
+        if k == 37445.0 || k == 37446.0 {
+            // Nobody asked for the extension that has these names: an unknown parameter, as in Chrome.
+            let _ = gl_run(mut rt,r,"invalidEnum",webgl.Args {})
+            return js.NULL
+        }
     }
     if lost && name != "getError" && name != "isContextLost" {
         if name.starts_with("is") { return js.FALSE }

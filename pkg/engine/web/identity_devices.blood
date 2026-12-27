@@ -1,0 +1,151 @@
+/// The code behind tools/idl/identity.idl: what only Chrome has, there for pages that run with an identity. Each
+/// answers as Chrome does on a machine without the device, with a person who closes every question.
+namespace web
+
+/// The shading language's features, which Chrome lists whatever the graphics card.
+priv const WGSL_FEATURES: [str; 13] = [
+    "packed_4x8_integer_dot_product", "subgroup_uniformity", "immediate_address_space", "subgroup_id", "linear_indexing",
+    "readonly_and_readwrite_storage_textures", "swizzle_assignment", "unrestricted_pointer_parameters", "buffer_view",
+    "texture_formats_tier1", "pointer_composite_access", "texture_and_sampler_let", "uniform_buffer_standard_layout"
+]
+/// Pairs of a key's code and what it types, on a US keyboard.
+priv const LAYOUT: str = "KeyK k KeyG g Digit2 2 Digit0 0 KeyV v KeyA a Backquote ` KeyL l IntlBackslash \\ Quote ' KeyW w Digit8 8 KeyM m KeyH h Period . Digit7 7 Digit1 1 KeyP p KeyD d KeyF f KeyO o KeyQ q KeyC c KeyN n BracketLeft [ KeyZ z KeyY y Digit3 3 Digit6 6 Digit5 5 KeyX x Slash / Backslash \\ Comma , Minus - Digit4 4 KeyB b KeyT t Digit9 9 KeyS s KeyI i KeyU u Equal = KeyJ j Semicolon ; KeyR r BracketRight ] KeyE e"
+
+/// Bindings of the identity's own IDL file: a page without an identity doesn't see them.
+pub fn identity_only(native: u32) -> bool { native != 0xffffffff && native >> 16 == MOD_IDENTITY >> 16 }
+
+/// Interfaces that Chrome doesn't have. With an identity a page doesn't see them either.
+priv fn unlike_chrome(cls: u16) -> bool {
+    cls == CLS_CSS_STYLE_PROPERTIES || cls >= CLS_CSS_COLOR_VALUE && cls <= CLS_CSS_COLOR_VALUE_END || cls == CLS_STYLE_MEDIA
+}
+/// Members of `window` that Chrome doesn't have on a desktop.
+pub fn unlike_chrome_window(name: str) -> bool {
+    name == "oncopy" || name == "oncut" || name == "onpaste" || name == "orientation" || name == "onorientationchange"
+}
+/// Globals of the language that Chrome keeps to itself: shared memory without cross-origin isolation, and a proposal.
+priv fn unlike_chrome_names(mut rt: js.Runtime) {
+    for name in ["SharedArrayBuffer", "ShadowRealm"] {
+        let key = rt.key(name)
+        let _ = rt.delete(rt.global(), key) catch { _ => false }
+    }
+}
+
+// -- Graphics: there is WebGPU, and no graphics card it could use ------------------------------------
+pub fn Navigator_gpu(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_GPU) }
+pub fn WorkerNavigator_gpu(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_GPU) }
+pub fn GPU_wgsl_language_features(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_WGSL_LANGUAGE_FEATURES) }
+pub fn GPU_get_preferred_canvas_format() -> str { "bgra8unorm" }
+pub fn GPU_request_adapter(options: js.Value) -> js.Value { js.NULL }
+pub fn WGSLLanguageFeatures_size() -> u32 { 13 }
+pub fn WGSLLanguageFeatures_has(name: str) -> bool {
+    for f in WGSL_FEATURES { if f == name { return true } }
+    false
+}
+pub fn WGSLLanguageFeatures_pair_at(rt: js.Runtime, this: Ref, i: u32) -> Option<(str, str)> {
+    let _ = this
+    if i >= 13 { .None } else { .Some((base.own(WGSL_FEATURES[i]), base.own(WGSL_FEATURES[i]))) }
+}
+
+// -- Devices a person would pick from a list --------------------------------------------------------
+priv fn no_gesture(mut rt: js.Runtime, call: str) -> js.Throw {
+    win_error(mut rt, "SecurityError", "Failed to execute $call: Must be handling a user gesture to show a permission request.")
+}
+pub fn Navigator_bluetooth(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_BLUETOOTH) }
+pub fn Bluetooth_get_availability() -> bool { false }
+pub fn Bluetooth_request_device(mut rt: js.Runtime, options: js.Value) -> js.Value fails { js.Throw } {
+    if !take_activation(mut rt.host) { fail no_gesture(mut rt, "'requestDevice' on 'Bluetooth'") }
+    fail win_error(mut rt, "NotFoundError", "Bluetooth adapter not available.")
+}
+pub fn Navigator_usb(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_USB) }
+pub fn WorkerNavigator_usb(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_USB) }
+pub fn USB_get_devices(mut rt: js.Runtime) -> js.Value { rt.new_array([]) }
+pub fn USB_request_device(mut rt: js.Runtime, options: js.Value) -> js.Value fails { js.Throw } {
+    if !take_activation(mut rt.host) { fail no_gesture(mut rt, "'requestDevice' on 'USB'") }
+    fail win_error(mut rt, "NotFoundError", "Failed to execute 'requestDevice' on 'USB': No device selected.")
+}
+pub fn Navigator_hid(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_HID) }
+pub fn WorkerNavigator_hid(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_HID) }
+pub fn HID_get_devices(mut rt: js.Runtime) -> js.Value { rt.new_array([]) }
+pub fn HID_request_device(mut rt: js.Runtime, options: js.Value) -> js.Value fails { js.Throw } {
+    if !take_activation(mut rt.host) { fail no_gesture(mut rt, "'requestDevice' on 'HID'") }
+    rt.new_array([])
+}
+pub fn Navigator_serial(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_SERIAL) }
+pub fn WorkerNavigator_serial(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_SERIAL) }
+pub fn Serial_get_ports(mut rt: js.Runtime) -> js.Value { rt.new_array([]) }
+pub fn Serial_request_port(mut rt: js.Runtime, options: js.Value) -> js.Value fails { js.Throw } {
+    if !take_activation(mut rt.host) { fail no_gesture(mut rt, "'requestPort' on 'Serial'") }
+    fail win_error(mut rt, "NotFoundError", "Failed to execute 'requestPort' on 'Serial': No port selected by the user.")
+}
+pub fn Navigator_request_midi_access(mut rt: js.Runtime, options: js.Value) -> js.Value fails { js.Throw } {
+    fail win_error(mut rt, "NotAllowedError", "Permission to use Web MIDI API was not granted.")
+}
+
+// -- Headsets ---------------------------------------------------------------------------------------
+pub fn Navigator_xr(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_XR_SYSTEM) }
+/// Not even inside the page, where Chrome can: there would have to be a session.
+pub fn XRSystem_is_session_supported(mode: XRSessionMode) -> js.Value { js.FALSE }
+pub fn XRSystem_request_session(mut rt: js.Runtime, mode: XRSessionMode, options: js.Value) -> js.Value fails { js.Throw } {
+    let within = match mode { .Inline => true, _ => false }
+    if !within && !take_activation(mut rt.host) {
+        fail win_error(mut rt, "SecurityError", "Failed to execute 'requestSession' on 'XRSystem': The requested session requires user activation.")
+    }
+    fail win_error(mut rt, "NotSupportedError", "Failed to execute 'requestSession' on 'XRSystem': The specified session configuration is not supported.")
+}
+
+// -- Keyboards --------------------------------------------------------------------------------------
+pub fn Navigator_keyboard(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_KEYBOARD) }
+pub fn Keyboard_lock(codes: js.Value) -> js.Value { js.UNDEFINED }
+pub fn Keyboard_unlock() {}
+pub fn Keyboard_get_layout_map(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_KEYBOARD_LAYOUT_MAP) }
+priv fn layout_key(rt: js.Runtime, name: str, at: u32) -> Option<(str, str)> {
+    let words: Vec<str> = []
+    for w in LAYOUT.split(" ") { words.push(base.own(w)) }
+    for i in 0..words.len() / 2 {
+        if words[2 * i] != name && (name != "" || i != at.to_u64()) { continue }
+        // The one key that differs between a Mac's US keyboard and the others.
+        let typed = if words[2 * i] == "IntlBackslash" && rt.host.o.identity.platform == "MacIntel" { "§" } else { words[2 * i + 1].clone() }
+        return .Some((words[2 * i].clone(), typed))
+    }
+    .None
+}
+pub fn KeyboardLayoutMap_size() -> u32 { 48 }
+pub fn KeyboardLayoutMap_has(rt: js.Runtime, name: str) -> bool { name != "" && layout_key(rt, name, 0).is_some() }
+pub fn KeyboardLayoutMap_get(mut rt: js.Runtime, name: str) -> js.Value {
+    if name != "" && layout_key(rt, name, 0) is .Some(k) { rt.str(k.1) } else { js.UNDEFINED }
+}
+pub fn KeyboardLayoutMap_pair_at(rt: js.Runtime, this: Ref, i: u32) -> Option<(str, str)> {
+    let _ = this
+    layout_key(rt, "", i)
+}
+pub fn Navigator_virtual_keyboard(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_VIRTUAL_KEYBOARD) }
+pub fn VirtualKeyboard_bounding_rect(mut rt: js.Runtime) -> Handle { DOMRect_new(mut rt, 0.0, 0.0, 0.0, 0.0) }
+pub fn VirtualKeyboard_overlays_content(rt: js.Runtime) -> bool { rt.host.platform.realm.objects.overlays }
+pub fn VirtualKeyboard_set_overlays_content(mut rt: js.Runtime, value: bool) { rt.host.platform.realm.objects.overlays = value }
+pub fn VirtualKeyboard_show() {}
+pub fn VirtualKeyboard_hide() {}
+
+// -- The machine and its owner ------------------------------------------------------------------------
+pub fn Navigator_ink(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_INK) }
+pub fn Ink_request_presenter(mut rt: js.Runtime, param: js.Value) -> js.Value { win_object(mut rt, CLS_DELEGATED_INK_TRAIL_PRESENTER) }
+pub fn DelegatedInkTrailPresenter_presentation_area() -> base.NodeId { base.NO_NODE }
+/// The system would draw the last bit of a pen's line ahead of the page. Nobody holds a pen.
+pub fn DelegatedInkTrailPresenter_update_ink_trail_start_point(event: js.Value, style: js.Value) {}
+pub fn Navigator_device_posture(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_DEVICE_POSTURE) }
+pub fn DevicePosture_type() -> str { "continuous" }
+pub fn Navigator_global_privacy_control() -> bool { false }
+pub fn WorkerNavigator_global_privacy_control() -> bool { false }
+/// Chrome's four classes of processor. It knows Apple's by name, all in the best one, and goes by the cores of others.
+pub fn Navigator_cpu_performance(rt: js.Runtime) -> u16 {
+    let n = rt.host.tools.cores
+    if rt.host.o.identity.platform == "MacIntel" || n > 12 { 4 } else if n > 4 { 3 } else if n > 2 { 2 } else { 1 }
+}
+pub fn Navigator_login(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_NAVIGATOR_LOGIN) }
+pub fn NavigatorLogin_set_status(status: LoginStatus) -> js.Value { js.UNDEFINED }
+pub fn Navigator_managed(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_NAVIGATOR_MANAGED_DATA) }
+pub fn NavigatorManagedData_get_managed_configuration(mut rt: js.Runtime, keys: Vec<str>) -> js.Value fails { js.Throw } {
+    fail win_error(mut rt, "NotAllowedError", "Managed configuration is empty. This API is available only for managed apps.")
+}
+pub fn Navigator_install(mut rt: js.Runtime) -> js.Value fails { js.Throw } {
+    fail win_error(mut rt, "NotAllowedError", "Failed to execute 'install' on 'Navigator': Unable to install app. This API can only be called shortly after a user activation.")
+}

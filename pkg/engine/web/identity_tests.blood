@@ -70,6 +70,7 @@ priv fn identity_runtime() -> js.Runtime fails { std.sys.IoError } {
     let _ = d.complete()
     rt.host.o.identity = move d
     install_bindings(mut rt, false)
+    install_chrome(mut rt)
     rt
 }
 
@@ -114,4 +115,75 @@ test "without an identity the browser says what it is" {
     defer rt.close()
     install_bindings(mut rt, false)
     assert win_eval(mut rt, "typeof chrome === 'undefined' && navigator.plugins.length === 0 && speechSynthesis.getVoices().length === 0")? == js.TRUE
+}
+
+priv const SECURE_PAGE: str = "https://example.test/"
+
+test "names that only Chrome has come with an identity" {
+    let rt = js.Runtime.new()?
+    defer rt.close()
+    let d = test_identity()
+    let _ = d.complete()
+    rt.host.o.identity = move d
+    rt.host.doc.url = base.own(SECURE_PAGE)
+    install_bindings(mut rt, false)
+    install_chrome(mut rt)
+    assert win_eval(mut rt, """
+        ['gpu', 'usb', 'hid', 'serial', 'bluetooth', 'xr', 'keyboard', 'virtualKeyboard', 'ink', 'login', 'managed', 'devicePosture']
+            .filter(k => typeof navigator[k] !== 'object' || navigator[k] !== navigator[k]).join() === '' &&
+        navigator.gpu instanceof GPU && Object.prototype.toString.call(navigator.gpu) === '[object GPU]' &&
+        navigator.gpu.getPreferredCanvasFormat() === 'bgra8unorm' && navigator.gpu.wgslLanguageFeatures.size === 13 &&
+        navigator.gpu.wgslLanguageFeatures.has('subgroup_id') && [...navigator.gpu.wgslLanguageFeatures].length === 13
+        """)? == js.TRUE
+    // Classes nothing makes: named, with members that refuse everything.
+    assert win_eval(mut rt, """
+        var refused = f => { try { f() } catch (e) { return e instanceof TypeError && e.message } return '' };
+        typeof GPUDevice === 'function' && refused(() => new GPUDevice()) === "Illegal constructor" &&
+        refused(() => GPUDevice.prototype.queue).includes('Illegal invocation') &&
+        refused(() => GPUDevice.prototype.createBuffer({})).includes('Illegal invocation') &&
+        GPUBufferUsage.MAP_READ === 1 && !Object.keys(window).includes('GPUDevice')
+        """)? == js.TRUE
+    // And what Chrome lacks is gone.
+    assert win_eval(mut rt, """
+        ['SharedArrayBuffer', 'ShadowRealm', 'StyleMedia', 'CSSStyleProperties', 'CSSColorValue', 'oncopy', 'orientation'].filter(k => k in window).join() === '' &&
+        document.createElement('p').style.constructor === CSSStyleDeclaration &&
+        Object.getPrototypeOf(document.createElement('p').style) === CSSStyleDeclaration.prototype && document.createElement('p').style.color === ''
+        """)? == js.TRUE
+    for name in ["WebGLRenderingContext", "WebGL2RenderingContext", "WebGLBuffer", "WebGLUniformLocation"] {
+        assert win_eval(mut rt, "typeof $name === 'function'")? == js.TRUE
+    }
+}
+
+test "without an identity those names stay away" {
+    let rt = js.Runtime.new()?
+    defer rt.close()
+    rt.host.doc.url = base.own(SECURE_PAGE)
+    install_bindings(mut rt, false)
+    assert win_eval(mut rt, """
+        ['gpu', 'usb', 'hid', 'serial', 'bluetooth', 'xr', 'keyboard', 'ink', 'install'].filter(k => k in navigator).join() === '' &&
+        ['GPU', 'GPUDevice', 'USB', 'HID', 'XRSystem', 'Keyboard'].filter(k => k in window).join() === '' && typeof CSSStyleProperties === 'function'
+        """)? == js.TRUE
+}
+
+test "devices that aren't there answer as Chrome does" {
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false, identity: { let d = test_identity(); let _ = d.complete(); d } })
+    defer p.close()
+    let _ = p.set_content("""
+        <body><script>
+        var out = [];
+        (async () => {
+            const say = async f => { try { return String(await f()) } catch (e) { return e.name } };
+            out.push(await say(() => navigator.gpu.requestAdapter()));
+            out.push(await say(async () => (await navigator.usb.getDevices()).length + (await navigator.hid.getDevices()).length + (await navigator.serial.getPorts()).length));
+            out.push(await say(() => navigator.usb.requestDevice({ filters: [] })));
+            out.push(await say(() => navigator.bluetooth.getAvailability()));
+            out.push(await say(() => navigator.xr.isSessionSupported('immersive-vr')));
+            out.push(await say(async () => (await navigator.keyboard.getLayoutMap()).get('KeyQ')));
+            out.push(await say(() => GPUDevice.prototype.popErrorScope()));
+        })();
+        </script>
+        """, SECURE_PAGE)
+    p.wait(.Load, 2000)?
+    p.wait(.Delay(25), 1000)?
+    assert p.evaluate("out.join()")? == "\"null,0,SecurityError,false,false,q,TypeError\""
 }

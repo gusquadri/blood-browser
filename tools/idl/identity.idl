@@ -1,0 +1,1107 @@
+// Names that only Chrome has, for pages that run with an identity (docs/identity.md): scripts recognize the browser by
+// them. Without an identity nothing here exists. `install_bindings` leaves out the interfaces of this file, and
+// `members` what it adds to other interfaces.
+//
+// `navigator.gpu` has no adapter, `navigator.usb` no device: a page takes the path for a machine that lacks them.
+// What a page would rely on once it is there (AudioContext, RTCPeerConnection, MediaSource) is NOT here.
+//
+// `[NoInstances]`: nothing ever makes an object of this class. Its members only have their names, their lengths, and
+// the "Illegal invocation" that Chrome answers on anything else, so their types don't matter: `any` throughout.
+
+// ---- what they hang off ----
+partial interface Navigator {
+  readonly attribute Ink ink;
+  readonly attribute boolean globalPrivacyControl;
+};
+[SecureContext]
+partial interface Navigator {
+  readonly attribute unsigned short cpuPerformance;
+  readonly attribute Bluetooth bluetooth;
+  readonly attribute Keyboard keyboard;
+  readonly attribute NavigatorManagedData managed;
+  readonly attribute VirtualKeyboard virtualKeyboard;
+  readonly attribute GPU gpu;
+  readonly attribute NavigatorLogin login;
+  readonly attribute DevicePosture devicePosture;
+  readonly attribute HID hid;
+  readonly attribute Serial serial;
+  readonly attribute USB usb;
+  readonly attribute XRSystem xr;
+  Promise<any> requestMIDIAccess(optional any options);
+  Promise<any> install();
+};
+partial interface WorkerNavigator {
+  readonly attribute boolean globalPrivacyControl;
+};
+[SecureContext]
+partial interface WorkerNavigator {
+  readonly attribute HID hid;
+  readonly attribute Serial serial;
+  readonly attribute USB usb;
+  readonly attribute GPU gpu;
+};
+
+// ---- webgpu ----
+[SecureContext, Exposed=(Window,Worker)]
+namespace GPUBufferUsage {
+  const unsigned long MAP_READ = 1;
+  const unsigned long MAP_WRITE = 2;
+  const unsigned long COPY_SRC = 4;
+  const unsigned long COPY_DST = 8;
+  const unsigned long INDEX = 16;
+  const unsigned long VERTEX = 32;
+  const unsigned long UNIFORM = 64;
+  const unsigned long STORAGE = 128;
+  const unsigned long INDIRECT = 256;
+  const unsigned long QUERY_RESOLVE = 512;
+};
+[SecureContext, Exposed=(Window,Worker)]
+namespace GPUColorWrite {
+  const unsigned long RED = 1;
+  const unsigned long GREEN = 2;
+  const unsigned long BLUE = 4;
+  const unsigned long ALPHA = 8;
+  const unsigned long ALL = 15;
+};
+[SecureContext, Exposed=(Window,Worker)]
+namespace GPUMapMode {
+  const unsigned long READ = 1;
+  const unsigned long WRITE = 2;
+};
+[SecureContext, Exposed=(Window,Worker)]
+namespace GPUShaderStage {
+  const unsigned long VERTEX = 1;
+  const unsigned long FRAGMENT = 2;
+  const unsigned long COMPUTE = 4;
+};
+[SecureContext, Exposed=(Window,Worker)]
+namespace GPUTextureUsage {
+  const unsigned long COPY_SRC = 1;
+  const unsigned long COPY_DST = 2;
+  const unsigned long TEXTURE_BINDING = 4;
+  const unsigned long STORAGE_BINDING = 8;
+  const unsigned long RENDER_ATTACHMENT = 16;
+  const unsigned long TRANSIENT_ATTACHMENT = 32;
+};
+[SecureContext, Exposed=(Window,Worker)]
+interface GPU {
+  readonly attribute any wgslLanguageFeatures;
+  DOMString getPreferredCanvasFormat();
+  Promise<any> requestAdapter(optional any options);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUAdapter {
+  readonly attribute any features;
+  readonly attribute any limits;
+  readonly attribute any info;
+  Promise<any> requestDevice();
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUAdapterInfo {
+  readonly attribute any vendor;
+  readonly attribute any architecture;
+  readonly attribute any device;
+  readonly attribute any description;
+  readonly attribute any subgroupMinSize;
+  readonly attribute any subgroupMaxSize;
+  readonly attribute any isFallbackAdapter;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUBindGroup {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUBindGroupLayout {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUBuffer {
+  readonly attribute any size;
+  readonly attribute any usage;
+  readonly attribute any mapState;
+  attribute any label;
+  any destroy();
+  any getMappedRange();
+  Promise<any> mapAsync(any a);
+  any unmap();
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUCanvasContext {
+  readonly attribute any canvas;
+  any configure(any a);
+  any getConfiguration();
+  any getCurrentTexture();
+  any unconfigure();
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUCommandBuffer {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUCommandEncoder {
+  attribute any label;
+  any beginComputePass();
+  any beginRenderPass(any a);
+  any copyBufferToTexture(any a, any b, any c);
+  any copyTextureToBuffer(any a, any b, any c);
+  any copyTextureToTexture(any a, any b, any c);
+  any finish();
+  any insertDebugMarker(any a);
+  any pushDebugGroup(any a);
+  any clearBuffer(any a);
+  any copyBufferToBuffer(any a, any b);
+  any popDebugGroup();
+  any resolveQuerySet(any a, any b, any c, any d, any e);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUCompilationInfo {
+  readonly attribute any messages;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUCompilationMessage {
+  readonly attribute any message;
+  readonly attribute any type;
+  readonly attribute any lineNum;
+  readonly attribute any linePos;
+  readonly attribute any offset;
+  readonly attribute any length;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUComputePassEncoder {
+  attribute any label;
+  any insertDebugMarker(any a);
+  any pushDebugGroup(any a);
+  any setImmediates(any a, any b);
+  any dispatchWorkgroups(any a);
+  any dispatchWorkgroupsIndirect(any a, any b);
+  any end();
+  any popDebugGroup();
+  any setBindGroup(any a, any b);
+  any setPipeline(any a);
+  any writeTimestamp(any a, any b);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUComputePipeline {
+  attribute any label;
+  any getBindGroupLayout(any a);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUDevice : EventTarget {
+  readonly attribute any features;
+  readonly attribute any limits;
+  readonly attribute any adapterInfo;
+  readonly attribute Promise<any> lost;
+  readonly attribute any queue;
+  attribute EventHandler onuncapturederror;
+  attribute any label;
+  any createBindGroup(any a);
+  any createBindGroupLayout(any a);
+  any createBuffer(any a);
+  any createCommandEncoder();
+  any createComputePipeline(any a);
+  Promise<any> createComputePipelineAsync(any a);
+  any createPipelineLayout(any a);
+  any createQuerySet(any a);
+  any createRenderBundleEncoder(any a);
+  any createRenderPipeline(any a);
+  Promise<any> createRenderPipelineAsync(any a);
+  any createSampler();
+  any createShaderModule(any a);
+  any createTexture(any a);
+  any destroy();
+  any importExternalTexture(any a);
+  Promise<any> popErrorScope();
+  any pushErrorScope(any a);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUDeviceLostInfo {
+  readonly attribute any reason;
+  readonly attribute any message;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUError {
+  readonly attribute any message;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUExternalTexture {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUInternalError : GPUError {
+  constructor(any a);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUOutOfMemoryError : GPUError {
+  constructor(any a);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUPipelineError : DOMException {
+  constructor(any a);
+  readonly attribute any reason;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUPipelineLayout {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUQuerySet {
+  readonly attribute any type;
+  readonly attribute any count;
+  attribute any label;
+  any destroy();
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUQueue {
+  attribute any label;
+  any copyExternalImageToTexture(any a, any b, any c);
+  Promise<any> onSubmittedWorkDone();
+  any submit(any a);
+  any writeBuffer(any a, any b, any c);
+  any writeTexture(any a, any b, any c, any d);
+  any drawElementImageToTexture(any a, any b);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPURenderBundle {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPURenderBundleEncoder {
+  attribute any label;
+  any finish();
+  any insertDebugMarker(any a);
+  any pushDebugGroup(any a);
+  any setImmediates(any a, any b);
+  any setIndexBuffer(any a, any b);
+  any draw(any a);
+  any drawIndexed(any a);
+  any drawIndexedIndirect(any a, any b);
+  any drawIndirect(any a, any b);
+  any popDebugGroup();
+  any setBindGroup(any a, any b);
+  any setPipeline(any a);
+  any setVertexBuffer(any a, any b);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPURenderPassEncoder {
+  attribute any label;
+  any executeBundles(any a);
+  any insertDebugMarker(any a);
+  any pushDebugGroup(any a);
+  any setBlendConstant(any a);
+  any setImmediates(any a, any b);
+  any setIndexBuffer(any a, any b);
+  any beginOcclusionQuery(any a);
+  any draw(any a);
+  any drawIndexed(any a);
+  any drawIndexedIndirect(any a, any b);
+  any drawIndirect(any a, any b);
+  any end();
+  any endOcclusionQuery();
+  any popDebugGroup();
+  any setBindGroup(any a, any b);
+  any setPipeline(any a);
+  any setScissorRect(any a, any b, any c, any d);
+  any setStencilReference(any a);
+  any setVertexBuffer(any a, any b);
+  any setViewport(any a, any b, any c, any d, any e, any f);
+  any writeTimestamp(any a, any b);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPURenderPipeline {
+  attribute any label;
+  any getBindGroupLayout(any a);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUSampler {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUShaderModule {
+  attribute any label;
+  Promise<any> getCompilationInfo();
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUSupportedFeatures {
+  readonly setlike<any>;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUSupportedLimits {
+  readonly attribute any maxTextureDimension1D;
+  readonly attribute any maxTextureDimension2D;
+  readonly attribute any maxTextureDimension3D;
+  readonly attribute any maxTextureArrayLayers;
+  readonly attribute any maxBindGroups;
+  readonly attribute any maxBindGroupsPlusVertexBuffers;
+  readonly attribute any maxBindingsPerBindGroup;
+  readonly attribute any maxDynamicUniformBuffersPerPipelineLayout;
+  readonly attribute any maxDynamicStorageBuffersPerPipelineLayout;
+  readonly attribute any maxSampledTexturesPerShaderStage;
+  readonly attribute any maxSamplersPerShaderStage;
+  readonly attribute any maxStorageBuffersPerShaderStage;
+  readonly attribute any maxStorageTexturesPerShaderStage;
+  readonly attribute any maxUniformBuffersPerShaderStage;
+  readonly attribute any maxUniformBufferBindingSize;
+  readonly attribute any maxStorageBufferBindingSize;
+  readonly attribute any minUniformBufferOffsetAlignment;
+  readonly attribute any minStorageBufferOffsetAlignment;
+  readonly attribute any maxVertexBuffers;
+  readonly attribute any maxBufferSize;
+  readonly attribute any maxVertexAttributes;
+  readonly attribute any maxVertexBufferArrayStride;
+  readonly attribute any maxInterStageShaderVariables;
+  readonly attribute any maxColorAttachments;
+  readonly attribute any maxColorAttachmentBytesPerSample;
+  readonly attribute any maxComputeWorkgroupStorageSize;
+  readonly attribute any maxComputeInvocationsPerWorkgroup;
+  readonly attribute any maxComputeWorkgroupSizeX;
+  readonly attribute any maxComputeWorkgroupSizeY;
+  readonly attribute any maxComputeWorkgroupSizeZ;
+  readonly attribute any maxComputeWorkgroupsPerDimension;
+  readonly attribute any maxImmediateSize;
+  readonly attribute any maxStorageBuffersInFragmentStage;
+  readonly attribute any maxStorageTexturesInFragmentStage;
+  readonly attribute any maxStorageBuffersInVertexStage;
+  readonly attribute any maxStorageTexturesInVertexStage;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUTexture {
+  readonly attribute any width;
+  readonly attribute any height;
+  readonly attribute any depthOrArrayLayers;
+  readonly attribute any mipLevelCount;
+  readonly attribute any sampleCount;
+  readonly attribute any dimension;
+  readonly attribute any format;
+  readonly attribute any usage;
+  readonly attribute any textureBindingViewDimension;
+  attribute any label;
+  any createView();
+  any destroy();
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUTextureView {
+  attribute any label;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUUncapturedErrorEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any error;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface GPUValidationError : GPUError {
+  constructor(any a);
+};
+[SecureContext, Exposed=(Window,Worker)]
+interface WGSLLanguageFeatures {
+  readonly setlike<DOMString>;
+};
+
+// ---- web-bluetooth ----
+[SecureContext, Exposed=Window]
+interface Bluetooth : EventTarget {
+  Promise<boolean> getAvailability();
+  Promise<any> requestDevice(optional any options);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface BluetoothCharacteristicProperties {
+  readonly attribute any broadcast;
+  readonly attribute any read;
+  readonly attribute any writeWithoutResponse;
+  readonly attribute any write;
+  readonly attribute any notify;
+  readonly attribute any indicate;
+  readonly attribute any authenticatedSignedWrites;
+  readonly attribute any reliableWrite;
+  readonly attribute any writableAuxiliaries;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface BluetoothDevice : EventTarget {
+  readonly attribute any id;
+  readonly attribute any name;
+  readonly attribute any gatt;
+  attribute EventHandler ongattserverdisconnected;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface BluetoothRemoteGATTCharacteristic : EventTarget {
+  readonly attribute any service;
+  readonly attribute any uuid;
+  readonly attribute any properties;
+  readonly attribute any value;
+  attribute EventHandler oncharacteristicvaluechanged;
+  Promise<any> getDescriptor(any a);
+  Promise<any> getDescriptors();
+  Promise<any> readValue();
+  Promise<any> startNotifications();
+  Promise<any> stopNotifications();
+  Promise<any> writeValue(any a);
+  Promise<any> writeValueWithResponse(any a);
+  Promise<any> writeValueWithoutResponse(any a);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface BluetoothRemoteGATTDescriptor {
+  readonly attribute any characteristic;
+  readonly attribute any uuid;
+  readonly attribute any value;
+  Promise<any> readValue();
+  Promise<any> writeValue(any a);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface BluetoothRemoteGATTServer : EventTarget {
+  readonly attribute any device;
+  readonly attribute any connected;
+  Promise<any> connect();
+  any disconnect();
+  Promise<any> getPrimaryService(any a);
+  Promise<any> getPrimaryServices();
+  readonly attribute any maxWriteWithoutResponseSize;
+  attribute EventHandler onmaxwritewithoutresponsesizechanged;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface BluetoothRemoteGATTService {
+  readonly attribute any device;
+  readonly attribute any uuid;
+  readonly attribute any isPrimary;
+  Promise<any> getCharacteristic(any a);
+  Promise<any> getCharacteristics();
+};
+
+// ---- webusb ----
+[SecureContext, Exposed=(Window,Worker)]
+interface USB : EventTarget {
+  attribute EventHandler onconnect;
+  attribute EventHandler ondisconnect;
+  Promise<any> getDevices();
+  Promise<any> requestDevice(any options);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBAlternateInterface {
+  constructor(any a, any b);
+  readonly attribute any alternateSetting;
+  readonly attribute any interfaceClass;
+  readonly attribute any interfaceSubclass;
+  readonly attribute any interfaceProtocol;
+  readonly attribute any interfaceName;
+  readonly attribute any endpoints;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBConfiguration {
+  constructor(any a, any b);
+  readonly attribute any configurationValue;
+  readonly attribute any configurationName;
+  readonly attribute any interfaces;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBConnectionEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any device;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBDevice {
+  readonly attribute any usbVersionMajor;
+  readonly attribute any usbVersionMinor;
+  readonly attribute any usbVersionSubminor;
+  readonly attribute any deviceClass;
+  readonly attribute any deviceSubclass;
+  readonly attribute any deviceProtocol;
+  readonly attribute any vendorId;
+  readonly attribute any productId;
+  readonly attribute any deviceVersionMajor;
+  readonly attribute any deviceVersionMinor;
+  readonly attribute any deviceVersionSubminor;
+  readonly attribute any manufacturerName;
+  readonly attribute any productName;
+  readonly attribute any serialNumber;
+  readonly attribute any configuration;
+  readonly attribute any configurations;
+  readonly attribute any opened;
+  Promise<any> claimInterface(any a);
+  Promise<any> clearHalt(any a, any b);
+  Promise<any> close();
+  Promise<any> controlTransferIn(any a, any b);
+  Promise<any> controlTransferOut(any a);
+  Promise<any> forget();
+  Promise<any> isochronousTransferIn(any a, any b);
+  Promise<any> isochronousTransferOut(any a, any b, any c);
+  Promise<any> open();
+  Promise<any> releaseInterface(any a);
+  Promise<any> reset();
+  Promise<any> selectAlternateInterface(any a, any b);
+  Promise<any> selectConfiguration(any a);
+  Promise<any> transferIn(any a, any b);
+  Promise<any> transferOut(any a, any b);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBEndpoint {
+  constructor(any a, any b, any c);
+  readonly attribute any endpointNumber;
+  readonly attribute any direction;
+  readonly attribute any type;
+  readonly attribute any packetSize;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBInTransferResult {
+  constructor(any a);
+  readonly attribute any data;
+  readonly attribute any status;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBInterface {
+  constructor(any a, any b);
+  readonly attribute any interfaceNumber;
+  readonly attribute any alternate;
+  readonly attribute any alternates;
+  readonly attribute any claimed;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBIsochronousInTransferPacket {
+  constructor(any a);
+  readonly attribute any status;
+  readonly attribute any data;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBIsochronousInTransferResult {
+  constructor(any a);
+  readonly attribute any data;
+  readonly attribute any packets;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBIsochronousOutTransferPacket {
+  constructor(any a);
+  readonly attribute any bytesWritten;
+  readonly attribute any status;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBIsochronousOutTransferResult {
+  constructor(any a);
+  readonly attribute any packets;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface USBOutTransferResult {
+  constructor(any a);
+  readonly attribute any bytesWritten;
+  readonly attribute any status;
+};
+
+// ---- webhid ----
+[SecureContext, Exposed=(Window,Worker)]
+interface HID : EventTarget {
+  attribute EventHandler onconnect;
+  attribute EventHandler ondisconnect;
+  Promise<any> getDevices();
+  Promise<any> requestDevice(any options);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface HIDConnectionEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any device;
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface HIDDevice : EventTarget {
+  attribute EventHandler oninputreport;
+  readonly attribute any opened;
+  readonly attribute any vendorId;
+  readonly attribute any productId;
+  readonly attribute any productName;
+  readonly attribute any collections;
+  Promise<any> close();
+  Promise<any> forget();
+  Promise<any> open();
+  Promise<any> receiveFeatureReport(any a);
+  Promise<any> sendFeatureReport(any a, any b);
+  Promise<any> sendReport(any a, any b);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface HIDInputReportEvent : Event {
+  readonly attribute any device;
+  readonly attribute any reportId;
+  readonly attribute any data;
+};
+
+// ---- web-serial ----
+[SecureContext, Exposed=(Window,Worker)]
+interface Serial : EventTarget {
+  attribute EventHandler onconnect;
+  attribute EventHandler ondisconnect;
+  Promise<any> getPorts();
+  Promise<any> requestPort(optional any options);
+};
+[SecureContext, Exposed=(Window,Worker), NoInstances]
+interface SerialPort : EventTarget {
+  attribute EventHandler onconnect;
+  attribute EventHandler ondisconnect;
+  readonly attribute any readable;
+  readonly attribute any writable;
+  Promise<any> close();
+  Promise<any> forget();
+  any getInfo();
+  Promise<any> getSignals();
+  Promise<any> open(any a);
+  Promise<any> setSignals();
+  readonly attribute any connected;
+};
+
+// ---- webxr ----
+enum XRSessionMode { "inline", "immersive-vr", "immersive-ar" };
+[SecureContext, Exposed=Window, NoInstances]
+interface XRAnchor {
+  readonly attribute any anchorSpace;
+  any delete();
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRAnchorSet {
+  readonly setlike<any>;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRBoundedReferenceSpace : XRReferenceSpace {
+  readonly attribute any boundsGeometry;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRCPUDepthInformation : XRDepthInformation {
+  readonly attribute any data;
+  any getDepthInMeters(any a, any b);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRCamera {
+  readonly attribute any width;
+  readonly attribute any height;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRCompositionLayer : XRLayer {
+  readonly attribute any layout;
+  attribute any blendTextureSourceAlpha;
+  attribute any forceMonoPresentation;
+  attribute any opacity;
+  readonly attribute any mipLevels;
+  readonly attribute any needsRedraw;
+  any destroy();
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRCubeLayer : XRCompositionLayer {
+  attribute any space;
+  attribute any orientation;
+  attribute EventHandler onredraw;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRCylinderLayer : XRCompositionLayer {
+  attribute any space;
+  attribute any transform;
+  attribute any radius;
+  attribute any centralAngle;
+  attribute any aspectRatio;
+  attribute EventHandler onredraw;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRDOMOverlayState {
+  readonly attribute any type;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRDepthInformation {
+  readonly attribute any width;
+  readonly attribute any height;
+  readonly attribute any normDepthBufferFromNormView;
+  readonly attribute any rawValueToMeters;
+  readonly attribute any projectionMatrix;
+  readonly attribute any transform;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XREquirectLayer : XRCompositionLayer {
+  attribute any space;
+  attribute any transform;
+  attribute any radius;
+  attribute any centralHorizontalAngle;
+  attribute any upperVerticalAngle;
+  attribute any lowerVerticalAngle;
+  attribute EventHandler onredraw;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRFrame {
+  readonly attribute any session;
+  any getPose(any a, any b);
+  any getViewerPose(any a);
+  readonly attribute any trackedAnchors;
+  Promise<any> createAnchor(any a, any b);
+  any fillJointRadii(any a, any b);
+  any fillPoses(any a, any b, any c);
+  any getDepthInformation(any a);
+  any getHitTestResults(any a);
+  any getHitTestResultsForTransientInput(any a);
+  any getJointPose(any a, any b);
+  any getLightEstimate(any a);
+  readonly attribute any detectedPlanes;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRHand {
+  readonly maplike<any, any>;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRHitTestResult {
+  any getPose(any a);
+  Promise<any> createAnchor();
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRHitTestSource {
+  any cancel();
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRInputSource {
+  readonly attribute any handedness;
+  readonly attribute any targetRayMode;
+  readonly attribute any targetRaySpace;
+  readonly attribute any gripSpace;
+  readonly attribute any gamepad;
+  readonly attribute any hand;
+  readonly attribute any profiles;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRInputSourceArray {
+  iterable<any>;
+  getter any (unsigned long index);
+  readonly attribute any length;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRInputSourceEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any frame;
+  readonly attribute any inputSource;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRInputSourcesChangeEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any session;
+  readonly attribute any added;
+  readonly attribute any removed;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRJointPose : XRPose {
+  readonly attribute any radius;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRJointSpace : XRSpace {
+  readonly attribute any jointName;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRLayer : EventTarget {
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRLayerEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any layer;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRLightEstimate {
+  readonly attribute any sphericalHarmonicsCoefficients;
+  readonly attribute any primaryLightDirection;
+  readonly attribute any primaryLightIntensity;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRLightProbe : EventTarget {
+  readonly attribute any probeSpace;
+  attribute EventHandler onreflectionchange;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRPlane {
+  readonly attribute any planeSpace;
+  readonly attribute any polygon;
+  readonly attribute any orientation;
+  readonly attribute any lastChangedTime;
+  readonly attribute any semanticLabel;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRPlaneSet {
+  readonly setlike<any>;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRPose {
+  readonly attribute any transform;
+  readonly attribute any emulatedPosition;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRProjectionLayer : XRCompositionLayer {
+  readonly attribute any textureWidth;
+  readonly attribute any textureHeight;
+  readonly attribute any textureArrayLength;
+  readonly attribute any ignoreDepthValues;
+  attribute any fixedFoveation;
+  attribute any deltaPose;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRQuadLayer : XRCompositionLayer {
+  attribute any space;
+  attribute any transform;
+  attribute any width;
+  attribute any height;
+  attribute EventHandler onredraw;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRRay {
+  readonly attribute any origin;
+  readonly attribute any direction;
+  readonly attribute any matrix;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRReferenceSpace : XRSpace {
+  attribute EventHandler onreset;
+  any getOffsetReferenceSpace(any a);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRReferenceSpaceEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any referenceSpace;
+  readonly attribute any transform;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRRenderState {
+  readonly attribute any depthNear;
+  readonly attribute any depthFar;
+  readonly attribute any inlineVerticalFieldOfView;
+  readonly attribute any baseLayer;
+  readonly attribute any layers;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRRigidTransform {
+  readonly attribute any position;
+  readonly attribute any orientation;
+  readonly attribute any matrix;
+  readonly attribute any inverse;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRSession : EventTarget {
+  readonly attribute any environmentBlendMode;
+  readonly attribute any interactionMode;
+  readonly attribute any visibilityState;
+  readonly attribute any renderState;
+  readonly attribute any inputSources;
+  readonly attribute any domOverlayState;
+  readonly attribute any preferredReflectionFormat;
+  attribute EventHandler onend;
+  attribute EventHandler onselect;
+  attribute EventHandler oninputsourceschange;
+  attribute EventHandler onselectstart;
+  attribute EventHandler onselectend;
+  attribute EventHandler onvisibilitychange;
+  attribute EventHandler onsqueeze;
+  attribute EventHandler onsqueezestart;
+  attribute EventHandler onsqueezeend;
+  readonly attribute any depthUsage;
+  readonly attribute any depthDataFormat;
+  readonly attribute any depthType;
+  readonly attribute any depthActive;
+  any cancelAnimationFrame(any a);
+  Promise<any> end();
+  any pauseDepthSensing();
+  any requestAnimationFrame(any a);
+  Promise<any> requestHitTestSource(any a);
+  Promise<any> requestHitTestSourceForTransientInput(any a);
+  Promise<any> requestLightProbe();
+  Promise<any> requestReferenceSpace(any a);
+  any resumeDepthSensing();
+  any updateRenderState();
+  readonly attribute any enabledFeatures;
+  readonly attribute any maxRenderLayers;
+  attribute EventHandler onvisibilitymaskchange;
+  any initiateRoomCapture();
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRSessionEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any session;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRSpace : EventTarget {
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRSubImage {
+  readonly attribute any viewport;
+};
+[SecureContext, Exposed=Window]
+interface XRSystem : EventTarget {
+  attribute EventHandler ondevicechange;
+  Promise<any> isSessionSupported(XRSessionMode mode);
+  Promise<any> requestSession(XRSessionMode mode, optional any options);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRTransientInputHitTestResult {
+  readonly attribute any inputSource;
+  readonly attribute any results;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRTransientInputHitTestSource {
+  any cancel();
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRView {
+  readonly attribute any eye;
+  readonly attribute any recommendedViewportScale;
+  readonly attribute any isFirstPersonObserver;
+  readonly attribute any camera;
+  any requestViewportScale(any a);
+  readonly attribute any index;
+  readonly attribute any projectionMatrix;
+  readonly attribute any transform;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRViewerPose : XRPose {
+  readonly attribute any views;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRViewport {
+  readonly attribute any x;
+  readonly attribute any y;
+  readonly attribute any width;
+  readonly attribute any height;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRVisibilityMaskChangeEvent : Event {
+  constructor(any a, any b);
+  readonly attribute any session;
+  readonly attribute any eye;
+  readonly attribute any index;
+  readonly attribute any vertices;
+  readonly attribute any indices;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRWebGLBinding {
+  constructor(any a, any b);
+  readonly attribute any nativeProjectionScaleFactor;
+  readonly attribute any usesDepthValues;
+  any createCubeLayer(any a);
+  any createCylinderLayer(any a);
+  any createEquirectLayer(any a);
+  any createProjectionLayer();
+  any createQuadLayer(any a);
+  any getSubImage(any a, any b);
+  any getViewSubImage(any a, any b);
+  any getCameraImage(any a);
+  any getDepthInformation(any a);
+  any getReflectionCubeMap(any a);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRWebGLDepthInformation : XRDepthInformation {
+  readonly attribute any texture;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRWebGLLayer : XRLayer {
+  constructor(any a, any b);
+  static any getNativeFramebufferScaleFactor(any a);
+  readonly attribute any antialias;
+  readonly attribute any ignoreDepthValues;
+  readonly attribute any framebufferWidth;
+  readonly attribute any framebufferHeight;
+  readonly attribute any framebuffer;
+  any getViewport(any a);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface XRWebGLSubImage : XRSubImage {
+  readonly attribute any colorTexture;
+  readonly attribute any depthStencilTexture;
+  readonly attribute any motionVectorTexture;
+  readonly attribute any imageIndex;
+  readonly attribute any colorTextureWidth;
+  readonly attribute any colorTextureHeight;
+  readonly attribute any depthStencilTextureWidth;
+  readonly attribute any depthStencilTextureHeight;
+  readonly attribute any motionVectorTextureWidth;
+  readonly attribute any motionVectorTextureHeight;
+};
+
+// ---- webmidi ----
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIAccess : EventTarget {
+  readonly attribute any inputs;
+  readonly attribute any outputs;
+  readonly attribute any sysexEnabled;
+  attribute EventHandler onstatechange;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIConnectionEvent : Event {
+  constructor(any a);
+  readonly attribute any port;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIInput : MIDIPort {
+  attribute EventHandler onmidimessage;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIInputMap {
+  readonly maplike<any, any>;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIMessageEvent : Event {
+  constructor(any a);
+  readonly attribute any data;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIOutput : MIDIPort {
+  any send(any a);
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIOutputMap {
+  readonly maplike<any, any>;
+};
+[SecureContext, Exposed=Window, NoInstances]
+interface MIDIPort : EventTarget {
+  readonly attribute any connection;
+  readonly attribute any id;
+  readonly attribute any manufacturer;
+  readonly attribute any name;
+  readonly attribute any state;
+  readonly attribute any type;
+  readonly attribute any version;
+  attribute EventHandler onstatechange;
+  Promise<any> close();
+  Promise<any> open();
+};
+
+// ---- keyboard-map, keyboard-lock, virtual-keyboard ----
+[SecureContext, Exposed=Window]
+interface Keyboard {
+  Promise<any> getLayoutMap();
+  Promise<any> lock(optional any codes);
+  undefined unlock();
+};
+[SecureContext, Exposed=Window]
+interface KeyboardLayoutMap {
+  readonly maplike<DOMString, DOMString>;
+};
+[SecureContext, Exposed=Window]
+interface VirtualKeyboard : EventTarget {
+  readonly attribute DOMRect boundingRect;
+  attribute boolean overlaysContent;
+  attribute EventHandler ongeometrychange;
+  undefined hide();
+  undefined show();
+};
+[Exposed=Window, NoInstances]
+interface VirtualKeyboardGeometryChangeEvent : Event {
+  constructor(any a);
+};
+
+// ---- ink-enhancement ----
+[Exposed=Window]
+interface Ink {
+  Promise<any> requestPresenter(optional any param);
+};
+[Exposed=Window]
+interface DelegatedInkTrailPresenter {
+  readonly attribute Element? presentationArea;
+  undefined updateInkTrailStartPoint(any event, any style);
+};
+
+// ---- device-posture ----
+[SecureContext, Exposed=Window]
+interface DevicePosture : EventTarget {
+  readonly attribute DOMString type;
+  attribute EventHandler onchange;
+};
+
+// ---- login-status, managed-configuration ----
+enum LoginStatus { "logged-in", "logged-out" };
+[SecureContext, Exposed=Window]
+interface NavigatorLogin {
+  Promise<any> setStatus(LoginStatus status);
+};
+[SecureContext, Exposed=Window]
+interface NavigatorManagedData : EventTarget {
+  attribute EventHandler onmanagedconfigurationchange;
+  Promise<any> getManagedConfiguration(sequence<DOMString> keys);
+};

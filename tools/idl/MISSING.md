@@ -39,6 +39,10 @@ Written by `tools/idl/gen.py`: members of `tools/idl/*.idl` with no Blood functi
 - **VisibilityStateEntry**: name, entryType, startTime, duration
 - **ViewTransition**: transitionRoot, waitUntil()
 
+## identity
+
+- **XRWebGLLayer**: getNativeFramebufferScaleFactor()
+
 ## performance
 
 - **LayoutShiftAttribution**: node, previousRect, currentRect

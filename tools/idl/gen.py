@@ -72,6 +72,7 @@ class Gen:
         self.arms = {a: [] for a in self.areas}
         self.bodies = {a: [] for a in self.areas}
         self.ids = {a: 0 for a in self.areas}
+        self.stubs = {}
         self.members = {a: [] for a in self.areas}
         self.storages()
 
@@ -661,6 +662,21 @@ class Gen:
         self.arms[area].append((n, arm))
         return self.native(area, n)
 
+    def stub(self, area, promise=False):
+        """The one native behind all members of [NoInstances] interfaces in an area: no receiver is ever right."""
+        if (area, promise) not in self.stubs:
+            n = self.ids[area]
+            self.ids[area] += 1
+            fail = 'fail rt.type_error("Illegal invocation")'
+            if promise:
+                fail = """{
+                let e = rt.type_error("Illegal invocation")
+                rt.ret = web.rejected_call(mut rt, a, e.v)
+            }"""
+            self.arms[area].append((n, '// any member without a receiver%s\n            %d => %s' % (', of those that answer with a promise' if promise else '', n, fail)))
+            self.stubs[area, promise] = self.native(area, n)
+        return self.stubs[area, promise]
+
     def native(self, area, n):
         return (FIRST_AREA + self.areas.index(area)) << 16 | n
 
@@ -738,6 +754,8 @@ class Gen:
             f = next((f for a in self.m.ancestors(iface) for f in [self.find(a, m, n)] if f), None)
         row = None if f and self.find(iface, m, 'set_' + n) else self.reflect_row(iface, m)
         lenient = 'LegacyLenientThis' in m.ext
+        if 'NoInstances' in iface.ext and m.type.name not in HANDLERS and not f and not m.static:
+            return self.member(iface, m, (m.name, K_ATTR, 0, flags, self.stub(area, self.is_promise(m)), NONE if m.readonly else self.stub(area)))
         if m.type.name in HANDLERS and not f:
             if not {'event_handler_get', 'event_handler_set'} <= self.fns.keys():
                 self.ids[area] += 2
@@ -835,6 +853,8 @@ class Gen:
         length = min(arity(o) for o in ops)
         fs = [self.find(iface, o, o.ext['Fn'] if isinstance(o.ext.get('Fn'), str) else fn + ('_%d' % (k + 1) if k else '')) for k, o in enumerate(ops)]
         flags = (F_STATIC if ops[0].static else 0) | (F_UNFORGEABLE if 'LegacyUnforgeable' in ops[0].ext else 0) | (F_UNSCOPABLE if 'Unscopable' in ops[0].ext else 0) | (F_SECURE if 'SecureContext' in ops[0].ext else 0)
+        if 'NoInstances' in iface.ext and not any(fs) and not ops[0].static:
+            return self.member(iface, ops[0], (name, K_METHOD, length, flags, self.stub(area, self.is_promise(ops[0])), NONE))
         if not any(fs):
             self.ids[area] += 1
             return self.miss(iface, name + '()')
@@ -959,7 +979,8 @@ class Gen:
         fs = [self.fns.get('%s_new%s' % (iface.name, '_%d' % (k + 1) if k else '')) for k in range(len(ctors))]
         self.ids[area] += 1
         if not any(fs):
-            self.miss(iface, 'constructor()')
+            if 'NoInstances' not in iface.ext:
+                self.miss(iface, 'constructor()')
             return M_CTOR << 16 | iface.cls, length
         self.ids[area] -= 1
         pairs = [(c, f) for c, f in zip(ctors, fs) if f]
@@ -1016,6 +1037,13 @@ class Gen:
 
     def iterables(self, iface, m):
         area, name = m.area, iface.name
+        if 'NoInstances' in iface.ext:
+            if m.kind == 'iterable':
+                return self.members[iface.area].append((name, ('', K_ARRAY_ITER, 0, 0, 0, NONE)))
+            for nm, n in (('entries', 0), ('forEach', 1), ('has', 1), ('keys', 0), ('values', 0)) + ((('get', 1),) if m.kind == 'maplike' else ()):
+                flags = F_ITER if nm == ('values' if m.kind == 'setlike' else 'entries') else 0
+                self.members[iface.area].append((name, (nm, K_METHOD, n, flags, self.stub(area), NONE)))
+            return self.members[iface.area].append((name, ('size', K_ATTR, 0, 0, self.stub(area), NONE)))
         indexed = any(x.kind == 'op' and 'getter' in x.special and x.args and self.m.resolve(x.args[0].type).name == 'unsigned long' for a in self.m.ancestors(iface) for x in a.members)
         if m.kind == 'iterable' and len(m.types) == 1 and indexed:
             if 'length' in [r[0] for i, r in self.members[iface.area] if i == name]:
@@ -1082,6 +1110,8 @@ class Gen:
     def exotics(self, iface):
         """Code for `list[0]`, `map.name` and the like, as arms of the web.gen.x_* functions."""
         found = {}
+        if 'NoInstances' in iface.ext:
+            return
         for a in self.m.ancestors(iface):
             for m in a.members:
                 if m.kind == 'op' and m.special:
@@ -1238,7 +1268,7 @@ class Gen:
         for i in self.all:
             vis = i.name in self.has or bool(self.iflags[i.name] & I_GLOBAL)
             # InterfaceObjectOnly: scripts ask for the class, nothing here makes one (yet).
-            if (vis or 'InterfaceObjectOnly' in i.ext) and 'LegacyNoInterfaceObject' not in i.ext:
+            if (vis or 'InterfaceObjectOnly' in i.ext or 'NoInstances' in i.ext) and 'LegacyNoInterfaceObject' not in i.ext:
                 self.iflags[i.name] |= I_VISIBLE
         # types the hand-written code names, and everything those need
         for table, kind in ((self.m.dicts, 'dict'), (self.m.enums, 'enum'), (self.m.typedefs, 'name')):

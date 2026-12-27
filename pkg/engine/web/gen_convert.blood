@@ -5249,6 +5249,25 @@ pub fn LockOptions.fill(d: LockOptions, mut rt: js.Runtime, o: js.Value) {
     }
 }
 
+@derive(Copy, Eq, Show)
+pub enum LoginStatus { LoggedIn, LoggedOut }
+
+pub fn LoginStatus.text(e: LoginStatus) -> view str {
+    match e { .LoggedIn => "logged-in", .LoggedOut => "logged-out" }
+}
+
+pub fn LoginStatus.parse(s: str) -> Option<LoginStatus> {
+    if s == "logged-in" { return .Some(.LoggedIn) }
+    if s == "logged-out" { return .Some(.LoggedOut) }
+    .None
+}
+
+pub fn LoginStatus.from_js(mut rt: js.Runtime, v: js.Value) -> LoginStatus fails { js.Throw } {
+    let s = web.bind.to_text(mut rt, v)?
+    if LoginStatus.parse(s) is .Some(e) { return e }
+    fail web.bind.bad_enum(mut rt, s, "LoginStatus")
+}
+
 pub struct MediaAudioConfiguration {
     pub content_type: str
 }
@@ -10937,6 +10956,26 @@ pub fn XMLHttpRequestResponseType.from_js(mut rt: js.Runtime, v: js.Value) -> XM
     let s = web.bind.to_text(mut rt, v)?
     if XMLHttpRequestResponseType.parse(s) is .Some(e) { return e }
     fail web.bind.bad_enum(mut rt, s, "XMLHttpRequestResponseType")
+}
+
+@derive(Copy, Eq, Show)
+pub enum XRSessionMode { Inline, ImmersiveVr, ImmersiveAr }
+
+pub fn XRSessionMode.text(e: XRSessionMode) -> view str {
+    match e { .Inline => "inline", .ImmersiveVr => "immersive-vr", .ImmersiveAr => "immersive-ar" }
+}
+
+pub fn XRSessionMode.parse(s: str) -> Option<XRSessionMode> {
+    if s == "inline" { return .Some(.Inline) }
+    if s == "immersive-vr" { return .Some(.ImmersiveVr) }
+    if s == "immersive-ar" { return .Some(.ImmersiveAr) }
+    .None
+}
+
+pub fn XRSessionMode.from_js(mut rt: js.Runtime, v: js.Value) -> XRSessionMode fails { js.Throw } {
+    let s = web.bind.to_text(mut rt, v)?
+    if XRSessionMode.parse(s) is .Some(e) { return e }
+    fail web.bind.bad_enum(mut rt, s, "XRSessionMode")
 }
 
 namespace web.gen

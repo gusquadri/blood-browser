@@ -143,9 +143,9 @@ partial interface Window {
   readonly attribute any offscreenBuffering;
   boolean find(optional DOMString string = "", optional boolean caseSensitive = false, optional boolean backwards = false, optional boolean wrap = false, optional boolean wholeWord = false, optional boolean searchInFrames = false, optional boolean showDialog = false);
   attribute EventHandler onsearch;
-  attribute EventHandler ondeviceorientation;
-  attribute EventHandler ondevicemotion;
-  attribute EventHandler ondeviceorientationabsolute;
+  [SecureContext] attribute EventHandler ondeviceorientation;
+  [SecureContext] attribute EventHandler ondevicemotion;
+  [SecureContext] attribute EventHandler ondeviceorientationabsolute;
 };
 [Exposed=Window]
 interface External {

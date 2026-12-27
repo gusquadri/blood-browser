@@ -19,11 +19,14 @@ pub fn install_bindings(mut rt: js.Runtime, worker: bool) {
     let g = rt.global()
     let m = rt.host.bindings.modules[0]
     let insecure = rt.host.doc.url.starts_with("http:") && !WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc)
+    let chrome = rt.host.o.identity.on
     for i in 1..IFACES.len() {
         let flags = IFACES[i].flags
         if flags & mask == 0 || flags & VISIBLE == 0 || insecure && flags & SECURE != 0 { continue }
         let name = IFACES[i].name
         if i == CLS_MODEL_CONTEXT && !rt.host.platform.model_context { continue }
+        let foreign = if chrome { unlike_chrome(i.to_u16()) } else { IFACES[i].area.to_u32() + 4 == MOD_IDENTITY >> 16 }
+        if foreign { continue }
         let key = rt.key(name)
         // Without names: there are over a thousand of these on every page, gone at the first use.
         let get = rt.new_native(m, 0x4000 | i.to_u32(), "", 0)
@@ -41,6 +44,7 @@ pub fn install_bindings(mut rt: js.Runtime, worker: bool) {
         let _ = rt.ordinary_define(g.ix(), key, js.Desc.accessor(get, set, js.CONFIGURABLE))
     }
     gl_names(mut rt)
+    if chrome { unlike_chrome_names(mut rt) }
     install_console(mut rt)
     if !worker {
         let p = prototype(mut rt, CLS_WINDOW)
@@ -64,6 +68,13 @@ pub fn prototype(mut rt: js.Runtime, cls: u16) -> js.Value {
     sync_world(mut rt)
     let old = rt.host.bindings.proto[cls]
     if old.is_object() { return old }
+    if cls == CLS_CSS_STYLE_PROPERTIES && rt.host.o.identity.on {
+        // Chrome has one interface for every kind of style.
+        let p = prototype(mut rt, CLS_CSS_STYLE_DECLARATION)
+        rt.host.bindings.proto[cls] = p
+        rt.host.bindings.ctor[cls] = rt.host.bindings.ctor[CLS_CSS_STYLE_DECLARATION]
+        return p
+    }
     let parent = IFACES[cls].parent
     let flags = IFACES[cls].flags
     let base_proto = if parent != 0 { prototype(mut rt, parent) } else { rt.proto(if flags & ERROR_PROTO != 0 { js.P_ERROR } else { js.P_OBJECT }) }
@@ -79,6 +90,7 @@ pub fn prototype(mut rt: js.Runtime, cls: u16) -> js.Value {
     rt.host.bindings.ctor[cls] = c
     let _ = rt.root(c)
     web.bind.members(mut rt, cls, p, c, false)
+    if cls == CLS_CSS_STYLE_DECLARATION && rt.host.o.identity.on { web.bind.members(mut rt, CLS_CSS_STYLE_PROPERTIES, p, c, false) }
     p
 }
 
@@ -204,6 +216,7 @@ pub fn members(mut rt: js.Runtime, cls: u16, p: js.Value, c: js.Value, own: bool
     }
     let unscopables = js.UNDEFINED
     let insecure: Option<bool> = .None
+    let chrome = rt.host.o.identity.on
     for i in web.IFACES[cls].from..web.IFACES[cls].to {
         let d = web.member_at(web.IFACES[cls].area, i)
         // TouchEvent is constructible on desktop, but the touch-handler
@@ -211,6 +224,8 @@ pub fn members(mut rt: js.Runtime, cls: u16, p: js.Value, c: js.Value, own: bool
         if !rt.host.tools.touch && d.name.starts_with("ontouch") { continue }
         // Pages ask `'modelContext' in document` and then use it. It is there only for an embedder that takes the tools.
         if !rt.host.platform.model_context && d.name == "modelContext" { continue }
+        let foreign = if chrome { cls == web.CLS_WINDOW && web.unlike_chrome_window(d.name) } else { web.identity_only(d.get) }
+        if foreign { continue }
         if d.flags & 128 != 0 {
             if insecure.is_none() {
                 insecure = .Some(rt.host.doc.url.starts_with("http:") && !web.WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc))
