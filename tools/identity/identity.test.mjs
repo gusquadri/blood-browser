@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEVICES } from './devices.mjs';
-import { acceptedLanguages, countryLanguage, identity } from './identity.mjs';
+import { acceptedLanguages, countryLanguage, identity, ownTimezone } from './identity.mjs';
 import { click, moveTo, path } from './mouse.mjs';
 
 const SYSTEMS = { Windows: 'Windows NT 10.0', macOS: 'Macintosh', Linux: 'Linux x86_64' };
@@ -21,6 +21,7 @@ test('every identity is one the browser takes, and agrees with itself', () => {
       assert.equal(d.hints.uaFullVersion.split('.')[0], d.user_agent.match(/Chrome\/(\d+)/)[1]);
       assert.ok([0.25, 0.5, 1, 2, 4, 8, 16, 32].includes(d.memory) && d.cores >= 1 && d.cores <= 512, said);
       assert.ok([24, 30].includes(s.depth) && s.scale >= 1, said);
+      assert.ok(d.timezone && d.timezone === ownTimezone(), said);
       assert.ok(d.languages.every(l => /^[A-Za-z0-9-]+$/.test(l)));
       // The window is where the system lets windows be.
       assert.ok(w.x >= 0 && w.y >= s.top && w.x + w.width <= s.width && w.y + w.height <= s.height - s.bottom, said);

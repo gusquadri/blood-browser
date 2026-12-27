@@ -51,7 +51,7 @@ Only `user_agent` and `screen`'s size are needed. A file that contradicts itself
 | `hints` | Members of `getHighEntropyValues()`; `uaFullVersion` and `platformVersion` are worth giving | From the user agent |
 | `cores`, `memory` | `hardwareConcurrency`; `deviceMemory`, a power of two up to 32 | 8, 8 |
 | `touch_points` | `navigator.maxTouchPoints` | 0 |
-| `timezone` | An IANA name | This machine's |
+| `timezone` | An IANA name | That of the variable `TZ`, or UTC. The tool writes this machine's |
 | `place` | `[latitude, longitude, accuracy]`, for pages with the permission | None |
 | `screen` | `width`, `height`, `scale`, `depth`, and `left`, `top`, `right`, `bottom`: what a menu bar, Dock or task bar takes | Scale 1, depth 24, no bars |
 | `window` | `x`, `y`, `width`, `height`, and `bar`: how much of the height tabs and address take | The whole screen between its bars |

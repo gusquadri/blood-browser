@@ -19,6 +19,7 @@ const ENGLISH = new Set('BD GH IE IN KE LK MY NG PK SG TZ UG ZA'.split(' '));
 
 /** The system that goes best with this machine. Few people browse on Linux. */
 export const ownSystem = () => (process.platform === 'darwin' ? 'macOS' : 'Windows');
+export const ownTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** The language Chrome has in a country, as `ui/base/l10n/l10n_util.cc` narrows it down. */
 export function countryLanguage(country) {
@@ -102,9 +103,9 @@ function macVoices(language, country) {
 
 /**
  * A device that people really use. The same `seed` gives the same one.
- * `country` sets the language unless `language` does; `timezone` and `place` are left to this machine without a value.
+ * `country` sets the language unless `language` does. The time zone is this machine's without a value.
  */
-export function identity({ system = ownSystem(), seed = randomBytes(8).toString('hex'), chrome = CHROME, country = '', language = '', timezone = '', place = [] } = {}) {
+export function identity({ system = ownSystem(), seed = randomBytes(8).toString('hex'), chrome = CHROME, country = '', language = '', timezone = ownTimezone(), place = [] } = {}) {
   if (!known.DEVICES[system]) throw new Error(`No devices for ${system}: ${Object.keys(known.DEVICES).join(', ')}`);
   // Each choice has a number of its own, so that new entries in one table don't change the others.
   const chance = what => createHash('sha256').update(`${seed}\0${what}`).digest().readUInt32LE(0) / 2 ** 32;
