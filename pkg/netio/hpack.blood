@@ -1,0 +1,143 @@
+/// The reading half of HPACK (RFC 7541) for a table as large as the one Chrome offers. The
+/// standard decoder, `http.Hpack`, takes 4,096 bytes at most; Huffman coding is still its own.
+namespace net
+
+/// SETTINGS_HEADER_TABLE_SIZE: what a server may fill our table with, once it says so.
+priv const H2_TABLE: u64 = 65_536
+/// What the table holds until then.
+priv const H2_FIRST_TABLE: u64 = 4096
+priv const H2_STATIC: u64 = 61
+
+priv const H2_STATIC_NAMES: [str; 61] = [
+    ":authority", ":method", ":method", ":path", ":path", ":scheme", ":scheme"
+    ":status", ":status", ":status", ":status", ":status", ":status", ":status"
+    "accept-charset", "accept-encoding", "accept-language", "accept-ranges", "accept"
+    "access-control-allow-origin", "age", "allow", "authorization", "cache-control"
+    "content-disposition", "content-encoding", "content-language", "content-length"
+    "content-location", "content-range", "content-type", "cookie", "date", "etag", "expect"
+    "expires", "from", "host", "if-match", "if-modified-since", "if-none-match", "if-range"
+    "if-unmodified-since", "last-modified", "link", "location", "max-forwards"
+    "proxy-authenticate", "proxy-authorization", "range", "referer", "refresh", "retry-after"
+    "server", "set-cookie", "strict-transport-security", "transfer-encoding", "user-agent"
+    "vary", "via", "www-authenticate"
+]
+/// The values of the first of them; the others have none.
+priv const H2_STATIC_VALUES: [str; 16] = [
+    "", "GET", "POST", "/", "/index.html", "http", "https"
+    "200", "204", "206", "304", "400", "404", "500", "", "gzip, deflate"
+]
+
+pub struct H2Table {
+    /// Oldest first. Those before `first` are gone.
+    priv rows: Vec<http.H2Field> = []
+    priv first: u64 = 0
+    priv used: u64 = 0
+    priv room: u64 = H2_FIRST_TABLE
+}
+
+priv fn h2_cost(f: http.H2Field) -> u64 { 32 + f.name.len() + f.value.len() }
+
+priv fn H2Table.make_room(mut t: H2Table, more: u64) {
+    while t.first < t.rows.len() && t.used + more > t.room {
+        t.used -= h2_cost(t.rows[t.first])
+        t.rows[t.first] = http.H2Field { name: [], value: [] }
+        t.first += 1
+    }
+    if t.first == t.rows.len() { t.rows.clear(); t.first = 0 }
+    else if t.first >= 64 && t.first * 2 >= t.rows.len() {
+        let live: Vec<http.H2Field> = []
+        for i in t.first..t.rows.len() { live.push(std.mem.replace(mut t.rows[i], http.H2Field { name: [], value: [] })) }
+        t.rows = move live
+        t.first = 0
+    }
+}
+
+/// A field that does not fit empties the table and is not kept.
+priv fn H2Table.keep(mut t: H2Table, move f: http.H2Field) {
+    let cost = h2_cost(f)
+    t.make_room(cost)
+    if cost > t.room { return }
+    t.used += cost
+    t.rows.push(move f)
+}
+
+priv fn H2Table.field(t: H2Table, n: u64, name_only: bool) -> http.H2Field fails { http.HpackError } {
+    if n == 0 { fail http.HpackError.Compression }
+    if n <= H2_STATIC {
+        return http.H2Field.new(H2_STATIC_NAMES[n - 1], if name_only || n > 16 { "" } else { H2_STATIC_VALUES[n - 1] })
+    }
+    let back = n - H2_STATIC
+    if back > t.rows.len() - t.first { fail http.HpackError.Compression }
+    let at = t.rows.len() - back
+    if name_only { return http.H2Field { name: t.rows[at].name.clone(), value: [] } }
+    t.rows[at].clone()
+}
+
+/// An integer whose first bits are those of `mask`, of 32 bits at most.
+priv fn h2_int(src: [u8], mut at: u64, mask: u8) -> u64 fails { http.HpackError } {
+    if at >= src.len() { fail http.HpackError.Compression }
+    let n = (src[at] & mask).to_u64()
+    at += 1
+    if n < mask.to_u64() { return n }
+    for i in 0..5 {
+        if at >= src.len() { fail http.HpackError.Compression }
+        let b = src[at]
+        at += 1
+        n += (b & 127).to_u64() << (7 * i)
+        if n > 0xffff_ffff { fail http.HpackError.Compression }
+        if b < 128 { return n }
+    }
+    fail http.HpackError.Compression
+}
+
+priv fn h2_string(src: [u8], mut at: u64) -> Vec<u8> fails { http.HpackError } {
+    if at >= src.len() { fail http.HpackError.Compression }
+    let coded = src[at] >= 128
+    let n = h2_int(src, mut at, 127)?
+    if n > src.len() - at { fail http.HpackError.Compression }
+    let from = at
+    at += n
+    let out: Vec<u8> = []
+    if coded {
+        let plain = std.bytes.Bytes.new()
+        let _ = http.hpack_huffman_decode(src[from..at], mut plain)?
+        out.push_bytes(plain)
+    } else { out.push_bytes(src[from..at]) }
+    out
+}
+
+/// Read a complete header block. One with more than `max_fields`, or larger than `max_list`, is
+/// still read to its end: the table is shared with the blocks that follow.
+pub fn H2Table.decode_block(mut t: H2Table, src: [u8], max_fields: u64, max_list: u64) -> Vec<http.H2Field> fails { http.HpackError } {
+    let fields: Vec<http.H2Field> = []
+    let at: u64 = 0
+    let size: u64 = 0
+    let resized: u64 = 0
+    let begun = false
+    let over = false
+    while at < src.len() {
+        let tag = src[at]
+        if tag & 0xe0 == 0x20 {
+            // Two at most, before the first field: the smallest size in between, then the last one.
+            if begun || resized == 2 { fail http.HpackError.Compression }
+            let room = h2_int(src, mut at, 31)?
+            if room > H2_TABLE || (resized == 1 && room < t.room) { fail http.HpackError.Compression }
+            t.room = room
+            t.make_room(0)
+            resized += 1
+            continue
+        }
+        begun = true
+        let f = if tag >= 128 { t.field(h2_int(src, mut at, 127)?, false)? } else {
+            let n = h2_int(src, mut at, if tag >= 64 { 63 } else { 15 })?
+            let name = if n == 0 { h2_string(src, mut at)? } else { t.field(n, true)?.name }
+            http.H2Field { name: move name, value: h2_string(src, mut at)?, never_index: tag < 64 && tag & 16 != 0 }
+        }
+        size += h2_cost(f)
+        over = over || fields.len() >= max_fields || size > max_list
+        if tag >= 64 && tag < 128 { t.keep(f.clone()) }
+        if !over { fields.push(move f) }
+    }
+    if over { fail http.HpackError.ListTooLarge }
+    fields
+}

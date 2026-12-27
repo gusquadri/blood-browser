@@ -1,0 +1,97 @@
+namespace net
+
+priv fn read_hex(mut t: H2Table, hex: str) -> str {
+    let bytes = std.enc.hex_decode_vec(hex) ?? return "hex"
+    let s = ""
+    let fields = match try t.decode_block(bytes, 128, 65_536) { .Ok(f) => f, .Err(e) => return "$e" }
+    for f in fields { s.push("${std.text.from_utf8_lossy(f.name)}=${std.text.from_utf8_lossy(f.value)};") }
+    s
+}
+
+test "HPACK responses of RFC 7541 C.6, whose table of 256 bytes forgets" {
+    let t = H2Table { room: 256 }
+    assert read_hex(mut t, "488264025885aec3771a4b6196d07abe941054d444a8200595040b8166e082a62d1bff6e919d29ad171863c78f0b97c8e9ae82ae43d3")
+        == ":status=302;cache-control=private;date=Mon, 21 Oct 2013 20:13:21 GMT;location=https://www.example.com;"
+    assert t.used == 222
+    assert read_hex(mut t, "4883640effc1c0bf") == ":status=307;cache-control=private;date=Mon, 21 Oct 2013 20:13:21 GMT;location=https://www.example.com;"
+    assert t.used == 222 && t.rows.len() - t.first == 4
+    let last = read_hex(mut t, "88c16196d07abe941054d444a8200595040b8166e084a62d1bffc05a839bd9ab77ad94e7821dd7f2e6c7b335dfdfcd5b3960d5af27087f3672c1ab270fb5291f9587316065c003ed4ee5b1063d5007")
+    assert last == ":status=200;cache-control=private;date=Mon, 21 Oct 2013 20:13:22 GMT;location=https://www.example.com;content-encoding=gzip;set-cookie=foo=ASDJKHQKBZXOQWEOPIUAXQWEOIU; max-age=3600; version=1;"
+    assert t.used == 215 && t.rows.len() - t.first == 3
+}
+
+test "a server may grow our table to 65,536 bytes and no further" {
+    let t = H2Table {}
+    assert read_hex(mut t, "3fe1ff0382") == ":method=GET;" && t.room == 65_536
+    assert read_hex(mut t, "3fe2ff0382") == "HpackError.Compression"
+    // The smallest size first, then the last: not the other way round, and not three.
+    assert read_hex(mut t, "203fe11f82") == ":method=GET;" && t.room == 4096
+    assert read_hex(mut t, "3fe11f2082") == "HpackError.Compression"
+    assert read_hex(mut t, "20202082") == "HpackError.Compression"
+    assert read_hex(mut t, "8220") == "HpackError.Compression"
+}
+
+test "entries far back in a large table are still there" {
+    let t = H2Table { room: 65_536 }
+    let b = std.bytes.Bytes.new()
+    for i in 0..1000 {
+        let v = "$i"
+        b.push_byte(0x40); b.push_byte(1); b.push_byte('n'); b.push_byte(v.len().to_u8()); b.push_str(v)
+    }
+    let _ = try t.decode_block(b, 2000, 1_000_000)
+    assert t.rows.len() - t.first == 1000
+    // 62 is the newest: 999. 127 + 0x80 0x07 is 1024, 962 entries before it.
+    assert read_hex(mut t, "be") == "n=999;" && read_hex(mut t, "ff8107") == "n=37;"
+    assert read_hex(mut t, "ffff07") == "HpackError.Compression"
+}
+
+test "a block over the limits still teaches the table" {
+    let t = H2Table {}
+    let b = std.bytes.Bytes.new()
+    b.push_byte(0x82); b.push_byte(0x84)
+    b.push_byte(0x40); b.push_byte(1); b.push_byte('a'); b.push_byte(1); b.push_byte('b')
+    let long = try t.decode_block(b, 1, 65_536)
+    assert long is .Err(.ListTooLarge)
+    assert read_hex(mut t, "be") == "a=b;"
+}
+
+/// Blocks made of every kind of field, whole and cut short: at 4,096 bytes we must agree with
+/// the standard decoder about each.
+test "agrees with the standard decoder on seeded blocks" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _round in 0..20 {
+        let ours = H2Table {}
+        let theirs = http.Hpack.new()
+        for _block in 0..12 {
+            let b = std.bytes.Bytes.new()
+            if rng.below(8) == 0 { b.push_byte(0x20 | rng.below(31).to_u8()) }
+            for _f in 0..rng.below(10) {
+                match rng.below(5) {
+                    0 | 1 => b.push_byte(0x80 | rng.below(90).to_u8())
+                    2 => b.push_byte(rng.next().to_u8())
+                    _ => {
+                        let kinds: [u8; 3] = [0x40, 0, 0x10]
+                        let kind = kinds[rng.below(3)]
+                        if rng.below(3) == 0 { b.push_byte(kind | (1 + rng.below(14)).to_u8()) } else {
+                            b.push_byte(kind); b.push_byte(2); b.push_byte('x'); b.push_byte('a' + rng.below(26).to_u8())
+                        }
+                        let n = rng.below(100)
+                        b.push_byte(n.to_u8())
+                        for _c in 0..n { b.push_byte('a' + rng.below(26).to_u8()) }
+                    }
+                }
+            }
+            let x = try ours.decode_block(b, 9, 700)
+            let y = try theirs.decode_limits(b, 9, 700)
+            if x is .Ok(a) {
+                let .Ok(c) = y else { assert y is .Ok(_); break }
+                assert a.len() == c.len()
+                for i in 0..a.len() { assert a[i].name == c[i].name && a[i].value == c[i].value && a[i].never_index == c[i].never_index }
+                continue
+            }
+            if x is .Err(.ListTooLarge) { assert y is .Err(.ListTooLarge); continue }
+            assert y is .Err(.Compression)
+            break
+        }
+    }
+}
