@@ -1053,7 +1053,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
         OBJECT => { out = rt.new_object() }
         SPREAD => {
             let v = rt.stack[base + b]
-            let it = iterate_written(mut rt, v)?
+            let it = rt.iterate(v, true)?
             append_rest(mut rt, x, it)?
             return
         }
@@ -1304,7 +1304,7 @@ priv fn slow_op(mut rt: Runtime, frame: Frame, op: u32, dst: u32, b: u32, c: u32
         }
         ITER => {
             let src = rt.stack[base + b]
-            let it = iterate_written(mut rt, src)?
+            let it = rt.iterate(src, true)?
             out = rt.new_state_object(NULL, 0, [it.object, it.next, FALSE])
         }
         NEXT | CLOSE_ITER => {

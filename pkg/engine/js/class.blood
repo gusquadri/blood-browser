@@ -199,7 +199,10 @@ priv fn class_call(mut rt: Runtime, f: Value) -> Throw {
 priv fn bad_super(mut rt: Runtime, parent: Value, f: Value) -> Throw {
     let name = stack_data(mut rt, f, js.sym.NAME)
     let text = if name.is_string() && rt.str_len(name) != 0 { rt.to_utf8(name) } else { "anonymous class" }
-    rt.type_error("Super constructor ${value_text(mut rt, parent)} of $text is not a constructor")
+    // V8 has only the name of a function here, and `null` for one without.
+    let above = if rt.is_callable(parent) { stack_data(mut rt, parent, js.sym.NAME) } else { UNDEFINED }
+    let base = if above.is_string() && rt.str_len(above) != 0 { rt.to_utf8(above) } else if rt.is_callable(parent) { "null" } else { value_text(mut rt, parent) }
+    rt.type_error("Super constructor $base of $text is not a constructor")
 }
 
 priv fn private_access(mut rt: Runtime, obj: Value, k: Key, write: bool, value: Value) -> Value fails { Throw } {

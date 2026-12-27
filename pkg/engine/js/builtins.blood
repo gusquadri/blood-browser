@@ -174,7 +174,7 @@ priv fn builtin(mut rt: Runtime, id: u32, a: Args) -> Value fails { Throw } {
 
 /// Why an object keeps the prototype it has.
 priv fn kept_prototype(mut rt: Runtime, o: Value) -> Throw {
-    if rt.class_of(o) == CLASS_PROXY { return rt.type_error("'setPrototypeOf' on proxy: trap returned falsish for property 'undefined'") }
+    if rt.class_of(o) == CLASS_PROXY { return rt.type_error("'setPrototypeOf' on proxy: trap returned falsish") }
     if o == rt.proto(P_OBJECT) { return rt.type_error("Immutable prototype object 'Object.prototype' cannot have their prototype set") }
     let open = rt.is_extensible(o.ix()) catch { Throw { .. } => true }
     if open { rt.type_error("Cyclic __proto__ value") } else { rt.type_error("${value_text(mut rt, o)} is not extensible") }

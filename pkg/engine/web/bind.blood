@@ -25,7 +25,7 @@ pub fn install_bindings(mut rt: js.Runtime, worker: bool) {
         if flags & mask == 0 || flags & VISIBLE == 0 || insecure && flags & SECURE != 0 { continue }
         let name = IFACES[i].name
         if i == CLS_MODEL_CONTEXT && !rt.host.platform.model_context { continue }
-        let foreign = if chrome { unlike_chrome(i.to_u16()) } else { IFACES[i].area.to_u32() + 4 == MOD_IDENTITY >> 16 }
+        let foreign = if chrome { unlike_chrome(i.to_u16()) || worker && unlike_chrome_worker(name, rt.host.platform.realm.worker_cls) } else { IFACES[i].area.to_u32() + 4 == MOD_IDENTITY >> 16 }
         if foreign { continue }
         let key = rt.key(name)
         // Without names: there are over a thousand of these on every page, gone at the first use.
@@ -59,7 +59,10 @@ pub fn install_bindings(mut rt: js.Runtime, worker: bool) {
 pub fn lazy_global(mut rt: js.Runtime, o: u32, key: js.Key, d: js.Desc) -> Option<js.Desc> fails { js.Throw } {
     if o != rt.global().ix() || rt.host.bindings.modules.is_empty() || rt.class_of(d.get) != js.CLASS_NATIVE { return .None }
     let raw = rt.hidden(d.get, 0).bits
-    if raw & 4095 != rt.host.bindings.modules[0].to_u64() || (raw >> 12) & 65535 < 0x4000 { return .None }
+    let from = raw & 4095
+    let id = (raw >> 12) & 65535
+    let graphics = rt.host.bindings.singletons.lookup(64999) is .Some(m) && from == m.ix().to_u64() && id >= 1100 && id < 1200
+    if !graphics && (from != rt.host.bindings.modules[0].to_u64() || id < 0x4000) { return .None }
     let _ = rt.call(d.get, js.UNDEFINED, [])?
     rt.get_own(o, key)?
 }
@@ -236,8 +239,8 @@ pub fn members(mut rt: js.Runtime, cls: u16, p: js.Value, c: js.Value, own: bool
         if d.kind == 2 {
             let v = if d.flags & 64 != 0 { js.Value.num(-d.get.to_f64()) } else { js.Value.uint(d.get.to_u64()) }
             let key = rt.key(d.name)
-            if !own { rt.define_flags(c, key, v, js.ENUMERABLE) }
-            if global == own { rt.define_flags(p, key, v, js.ENUMERABLE) }
+            // On the class and its prototype, for a global object too.
+            if !own { rt.define_flags(c, key, v, js.ENUMERABLE); rt.define_flags(p, key, v, js.ENUMERABLE) }
             continue
         }
         let stat = d.flags & 1 != 0

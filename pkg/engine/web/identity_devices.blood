@@ -18,6 +18,15 @@ pub fn identity_only(native: u32) -> bool { native != 0xffffffff && native >> 16
 priv fn unlike_chrome(cls: u16) -> bool {
     cls == CLS_CSS_STYLE_PROPERTIES || cls >= CLS_CSS_COLOR_VALUE && cls <= CLS_CSS_COLOR_VALUE_END || cls == CLS_STYLE_MEDIA
 }
+/// Interfaces that Chrome doesn't have in a worker, or only in a service worker.
+priv fn unlike_chrome_worker(name: str, scope: u16) -> bool {
+    match name {
+        "CSS" | "CSSTransformValue" | "CSSTransformComponent" | "CSSMatrixComponent" | "CSSPerspective" | "CSSRotate" | "CSSScale" => true
+        "CSSSkew" | "CSSTranslate" | "CSSVariableReferenceValue" | "FontFaceSetLoadEvent" | "StylePropertyMapReadOnly" => true
+        "Client" | "Clients" | "ExtendableEvent" | "ExtendableMessageEvent" | "FetchEvent" | "ServiceWorker" | "ServiceWorkerGlobalScope" => scope != CLS_SERVICE_WORKER_GLOBAL_SCOPE
+        _ => false
+    }
+}
 /// Members of `window` that Chrome doesn't have on a desktop.
 pub fn unlike_chrome_window(name: str) -> bool {
     name == "oncopy" || name == "oncut" || name == "onpaste" || name == "orientation" || name == "onorientationchange"

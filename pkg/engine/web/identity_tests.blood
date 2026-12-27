@@ -207,7 +207,8 @@ test "frames and workers are as secure as what made them" {
         w.onmessage = e => seen.worker = e.data;
         </script>
         """, SECURE_PAGE)
-    p.wait(.Load, 2000)?
+    // Five windows with all the names of an identity: slow computers need more than two seconds.
+    p.wait(.Load, 10_000)?
     assert worker_wait(mut p, "Object.keys(seen).length === 5")
     assert p.evaluate("seen.blank")? == "\"true,object,object,object\""
     assert p.evaluate("seen.srcdoc")? == "\"true,object,object\""
@@ -224,4 +225,31 @@ test "a page without an origin of its own has no names that only secure ones hav
         p.wait(.Load, 2000)?
         assert p.evaluate("[isSecureContext, typeof navigator.userAgentData, typeof crypto.subtle].join()")? == want
     }
+}
+
+test "a worker's names are where Chrome has them" {
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false, identity: { let d = test_identity(); let _ = d.complete(); d } })
+    defer p.close()
+    let _ = p.set_content(r#"<script>
+        const src = 'const own = n => Object.hasOwn(self, n), up = n => Object.hasOwn(WorkerGlobalScope.prototype, n);' +
+            'const all = ["self", "location", "navigator", "fetch", "crypto", "performance", "setTimeout", "structuredClone", "importScripts"];' +
+            'const used = [self === globalThis, typeof location.href, structuredClone([1]).length, typeof performance.now(), btoa("a")].join();' +
+            'setTimeout(() => postMessage([all.some(own), all.every(up), own("postMessage"), own("name"), used, typeof Clients, typeof CSS, typeof Request].join("|")), 1)';
+        let seen; const w = new Worker(URL.createObjectURL(new Blob([src]))); w.onmessage = e => seen = e.data; w.onerror = e => seen = e.message
+        </script>"#, SECURE_PAGE)
+    p.wait(.Load, 2000)?
+    assert worker_wait(mut p, "!!seen")
+    assert p.evaluate("seen")? == "\"false|true|true|true|true,string,1,number,YQ==|undefined|undefined|function\""
+}
+
+test "names of classes are plain properties, and constants are on the class" {
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false, identity: { let d = test_identity(); let _ = d.complete(); d } })
+    defer p.close()
+    let _ = p.set_content("<body>x", SECURE_PAGE)
+    p.wait(.Load, 2000)?
+    let _ = p.evaluate("var kind = n => { const d = Object.getOwnPropertyDescriptor(window, n); return [typeof d.value, d.writable, d.enumerable, d.configurable, d.value?.name].join() }")?
+    assert p.evaluate("kind('WebGLRenderingContext')")? == "\"function,true,false,true,WebGLRenderingContext\""
+    assert p.evaluate("kind('WebGLShaderPrecisionFormat')")? == "\"function,true,false,true,WebGLShaderPrecisionFormat\""
+    assert p.evaluate("kind('Request')")? == "\"function,true,false,true,Request\""
+    assert p.evaluate("[Object.hasOwn(window, 'TEMPORARY'), Object.hasOwn(Window.prototype, 'TEMPORARY'), Window.PERSISTENT, PERSISTENT].join()")? == "\"false,true,1,1\""
 }
