@@ -70,14 +70,18 @@ test "a zlib checksum failure is not a request for raw DEFLATE" {
 }
 
 /// Feed `bytes` cut at `cuts`, flush after each part, and give what had come out by then.
-priv fn flushed_at(bytes: [u8], cuts: [u64], limit: u64) -> Vec<Vec<u8>> fails { DecodeError } {
-    let .Some(d) = Decoding.from_header("gzip", limit) else { return [] }
+priv fn flushed_at(bytes: [u8], cuts: [u64], limit: u64, coding: str = "gzip") -> Vec<Vec<u8>> fails { DecodeError } {
+    let .Some(d) = Decoding.from_header(coding, limit, true) else { return [] }
+    let now: u64 = 1
     let out: Vec<u8> = []
     let seen: Vec<Vec<u8>> = []
     let at: u64 = 0
     for to in cuts {
         d.feed(bytes[at..to], mut out)?
-        d.flush(mut out)
+        // Never asked too early, and with nothing new there is nothing to come back for.
+        now += 1 << 40
+        assert d.flush(now, mut out) == 0
+        assert d.flush(now, mut out) == 0
         seen.push(out.clone())
         at = to
     }
@@ -140,4 +144,103 @@ test "flush preserves gzip errors and does not duplicate its prefix" {
     cut.truncate(cut.len() - 6)
     let truncated_seen = flushed_at(cut, [cut.len() - 6], 1 << 24)?
     assert truncated_seen[truncated_seen.len() - 1] == text
+}
+
+/// The same words, flushed after each line by Node's zlib.
+priv const SLOW: str = "data: one\n\ndata: two\n\ndata: three\n\n"
+
+priv fn slow_stream(coding: str) -> (Vec<u8>, Vec<u64>) {
+    let out: Vec<u8> = []
+    let cuts: Vec<u64> = []
+    match coding {
+        "br" => {
+            out.push_bytes(b"\x0b\x05\x80\x64\x61\x74\x61\x3a\x20\x6f\x6e\x65\x0a\x0a\x50\x00\x80\x5f\x5a\xe1\x8d\xee\x4e\x11\xa2\x4a\x04\x60\x0b\x60\x00\x80\x5f\x42\x21\x09\x18\x44\x92\xd8\x44\x6d\x00\x03")
+            cuts = [14, 29, 43]
+        }
+        "deflate" => {
+            out.push_bytes(b"\x78\x9c\x4a\x49\x2c\x49\xb4\x52\xc8\xcf\x4b\xe5\xe2\x02\x00\x00\x00\xff\xff\x4a\x01\x33\x4b\xca\xf3\xb9\xb8\x00\x00\x00\x00\xff\xff\x82\x32\x33\x8a\x52\x81\xe2\x00\x00\x00\x00\xff\xff\x03\x00\xc8\xff\x0a\xcd")
+            cuts = [19, 33, 46]
+        }
+        _ => {
+            let e = std.compress.zstd.Encoder.new()
+            for line in ["data: one\n\n", "data: two\n\n", "data: three\n\n"] {
+                e.push(std.bytes.of_str(line), mut out)
+                e.flush(mut out)
+                cuts.push(out.len())
+            }
+            let _ = try e.finish(mut out)
+        }
+    }
+    (move out, move cuts)
+}
+
+test "words of a slow Brotli, zlib or Zstandard stream come out as they arrive" {
+    for coding in ["br", "deflate", "zstd"] {
+        let (bytes, cuts) = slow_stream(coding)
+        let seen = flushed_at(bytes, cuts, 1 << 24, coding)?
+        assert seen[0] == b"data: one\n\n"
+        assert seen[1] == b"data: one\n\ndata: two\n\n"
+        assert seen[2] == std.bytes.of_str(SLOW)
+        assert seen[3] == seen[2]
+        // Cut anywhere, it is always a beginning, and all that was flushed before the cut.
+        let every: Vec<u64> = []
+        for i in 1..bytes.len() { every.push(i) }
+        let all = flushed_at(bytes, every, 1 << 24, coding)?
+        for i in 0..every.len() {
+            assert std.bytes.of_str(SLOW)[..all[i].len()] == all[i][..]
+            let due: u64 = 0
+            if every[i] >= cuts[0] { due = 11 }
+            if every[i] >= cuts[1] { due = 22 }
+            if every[i] >= cuts[2] { due = 35 }
+            assert all[i].len() >= due
+        }
+        // The limit holds for parts as well.
+        assert (try flushed_at(bytes, cuts, 20, coding)) is .Err(.TooLarge)
+        let bad = bytes.clone()
+        bad.truncate(bytes.len() - 1)
+        assert (try flushed_at(bad, cuts, 1 << 24, coding)) is .Err(.Corrupt)
+    }
+}
+
+test "a long stream that nobody flushed comes at its end, whole and once" {
+    let rng = std.rand.seeded(11)
+    let text: Vec<u8> = []
+    for i in 0u64..4000 { text.push_str(if rng.below(3) == 0 { "${rng.below(100_000)} " } else { "the same words again " }) }
+    for coding in ["deflate", "zstd"] {
+        let bytes = if coding == "zstd" { std.compress.zstd.compress(text) } else { std.compress.deflate.deflate_zlib(text) }
+        let cuts: Vec<u64> = []
+        let at: u64 = 0
+        while true {
+            at += 1 + rng.below(700)
+            if at >= bytes.len() { break }
+            cuts.push(at)
+        }
+        let seen = flushed_at(bytes, cuts, 1 << 24, coding)?
+        for s in seen { assert text[..s.len()] == s[..] }
+        assert seen[seen.len() - 1] == text
+    }
+}
+
+test "looking into a stream waits longer the more there is of it" {
+    let (bytes, cuts) = slow_stream("br")
+    let .Some(d) = Decoding.from_header("br", 1 << 24, true) else { assert false; return }
+    let out: Vec<u8> = []
+    d.feed(bytes[..cuts[0]], mut out)?
+    assert d.flush(1000, mut out) == 0 && out == b"data: one\n\n"
+    d.feed(bytes[cuts[0]..cuts[1]], mut out)?
+    // The bytes that came are not looked at yet: come back.
+    let again = d.flush(1001, mut out)
+    assert again > 1001 && out == b"data: one\n\n"
+    assert d.flush(again, mut out) == 0 && out == b"data: one\n\ndata: two\n\n"
+}
+
+test "a reader of the whole body gets it at the end" {
+    let (bytes, cuts) = slow_stream("br")
+    let .Some(d) = Decoding.from_header("br", 1 << 24) else { assert false; return }
+    let out: Vec<u8> = []
+    d.feed(bytes[..cuts[2]], mut out)?
+    assert d.flush(1000, mut out) == 0 && out.is_empty()
+    d.feed(bytes[cuts[2]..], mut out)?
+    d.finish(mut out)?
+    assert out == std.bytes.of_str(SLOW)
 }

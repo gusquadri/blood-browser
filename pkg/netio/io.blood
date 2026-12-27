@@ -52,6 +52,8 @@ priv struct Job {
     hollow: bool = false
     status: u16 = 0
     decoding: Vec<Decoding> = []
+    /// When to look for more in a slow stream, or 0.
+    flush_ns: u64 = 0
     body: Vec<u8> = []
     encoded: u64 = 0
     total: u64 = 0
@@ -405,6 +407,7 @@ priv fn Io.tick(mut io: Io) needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.s
         io.soon(io.jobs[i].idle_ns)
     }
     for i in 0..io.conns.len_linear() { io.conn_tick(i.to_u32()) }
+        io.job_look(i.to_u32())
     for i in 0..io.lookups.len_linear() { io.dns_tick(i) }
 }
 

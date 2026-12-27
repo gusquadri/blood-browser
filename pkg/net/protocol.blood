@@ -108,8 +108,7 @@ pub struct Request {
     pub cache: CacheMode = .Default
     /// 0 uses `Config.timeout_ms`.
     pub timeout_ms: u64 = 0
-    /// Send `Event.Data` as bytes arrive rather than one block with `Event.Done`. Brotli and
-    /// Zstandard bodies are decoded when complete, so `Fetch` and `Xhr` streams ask for gzip only.
+    /// Send `Event.Data` as bytes arrive rather than one block with `Event.Done`.
     pub stream: bool = false
 }
 
