@@ -16,7 +16,17 @@ pub struct Sheet {
     pub same: u32 = OWN_RULES
 }
 /// Kept even for rules consumed outside style resolution (fonts, imports, printing, animations).
-pub struct AtRule { priv layer_name: str = "", priv conditions: Vec<(str,str)> = [], pub name: str, pub prelude: str, pub body: str, pub text: str }
+pub struct AtRule {
+    priv layer_name: str = ""
+    priv conditions: Vec<(str, str)> = []
+    pub name: str
+    pub prelude: str
+    /// What is between the braces, for `descriptor`. Not of a rule that holds other rules, which are read one by one: large
+    /// sheets are often wrapped whole in `@layer` or `@media`, and each level would keep its own copy.
+    pub body: str = ""
+    /// The whole rule, of `@keyframes` alone: it's parsed when an element asks for the name.
+    pub text: str = ""
+}
 pub struct Rule {
     pub selector_text: str
     pub selectors: SelectorList
@@ -48,8 +58,16 @@ priv fn sheet_of(text: str, base_url: str, mode: dom.Quirks, reader: bool) -> Sh
     let sheet = Sheet { base_url: base.own(base_url), source: "" }
     let ctx = RuleCtx {}
     rules(mut sheet, s, 0, end_of(s), move ctx, 0)
+    snug(mut sheet.rules)
     sheet.source = move s.text
     sheet
+}
+/// Leave no spare room in a list that is kept and won't grow: a large sheet has tens of thousands.
+priv fn snug<T: std.Storable>(mut v: Vec<T>) {
+    if v.cap() == v.len() { return }
+    let all = std.mem.take(mut v)
+    v.reserve(all.len())
+    for x in move all { v.push(move x) }
 }
 priv struct RuleCtx {
     parent: str = ""
@@ -76,6 +94,7 @@ priv fn flush(mut sheet: Sheet, s: Src, move ctx: RuleCtx, mut b: Block) {
     } else { selector_with_prefixes(ctx.parent,s.prefixes) ?? SelectorList {} }
     if list.items.is_empty() { b.declarations.clear(); return }
     resolve_urls(mut b, sheet.base_url)
+    snug(mut b.declarations)
     sheet.rules.push(Rule { scopes: move scopes, selector_text: move ctx.parent, selectors: move list,
         layer_name: move ctx.layer_name, conditions: move ctx.conditions, block: Block { declarations: std.mem.take(mut b.declarations) } })
 }
@@ -109,8 +128,10 @@ priv fn nested(s: Src, start: u32, stop: u32, parent: str) -> str {
     }
     out
 }
+priv fn holds_rules(name: str) -> bool { name is "media" | "supports" | "container" | "layer" | "scope" | "starting-style" }
 priv fn only_opening(list: [AtRule]) -> bool {
-    for at in list { if !(at.name is "charset" | "import" | "namespace") && !(at.name == "layer" && at.body.is_empty()) { return false } }
+    // Of layers only their names: `header_end` lies before the first block.
+    for at in list { if !(at.name is "charset" | "import" | "namespace" | "layer") { return false } }
     true
 }
 
@@ -161,7 +182,10 @@ priv fn rules(mut sheet: Sheet, s: Src, start: u32, stop: u32, move ctx: RuleCtx
                 let .Some(names) = layer_names(s,a+1,z,body) else { continue }
                 layers = move names
             }
-            sheet.at_rules.push(AtRule { layer_name: ctx.layer_name.clone(), conditions: ctx.conditions.clone(), name: name.clone(), prelude: pre.clone(), body: if body && !(s.reader && name is "media" | "supports" | "container") { span_text(s, z + 1, end) } else { "" }, text: if s.reader { "" } else { span_text(s, a, i) } })
+            let rule = AtRule { layer_name: ctx.layer_name.clone(), conditions: ctx.conditions.clone(), name: name.clone(), prelude: pre.clone() }
+            if name is "keyframes" | "-webkit-keyframes" { if !s.reader { rule.text = span_text(s, a, i) } }
+            else if body && !holds_rules(name) { rule.body = span_text(s, z + 1, end) }
+            sheet.at_rules.push(move rule)
             if name == "layer" {
                 for part in layers {
                     let layer = part.clone()

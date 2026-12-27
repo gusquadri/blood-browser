@@ -19,7 +19,6 @@ pub fn AtRule.descriptor(r: AtRule, name: str) -> str {
     }
     result
 }
-pub fn AtRule.serialize(r: AtRule) -> str { r.text.clone() }
 priv struct Scope { start: SelectorList, limit: SelectorList }
 /// Each selector in a scope limit or nested root is relative to the
 /// current scope, unless it already names the anchor (including via &).

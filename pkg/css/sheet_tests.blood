@@ -275,3 +275,22 @@ test "display takes the inner keyword alone, and a line's list item stays in the
         assert computed_text(st,a,.None,"display") == out
     }
 }
+
+test "rules that hold other rules don't keep a copy of their text" {
+    let inner = "@supports (color:red) { @container (width > 1px) { a { color:red } } } @keyframes k { from { left:0 } }"
+    let sh = parse_sheet("@layer base { @media screen { $inner } } @scope (a) { b { left:0 } } @property --x { syntax:'*'; inherits:false }", "")
+    let kept: Vec<str> = []
+    for at in sh.at_rules { kept.push("${at.name}/${at.body}/${at.text}") }
+    assert kept == ["layer//", "media//", "supports//", "container//", "keyframes//@keyframes k { from { left:0 } }", "scope//", "property/syntax:'*'; inherits:false/"]
+    assert sh.rules.len() == 2 && sh.rules.cap() == 2
+}
+
+test "of layers only their names may come before a namespace" {
+    let last = "@namespace h 'x'; h|a { left:0 }"
+    for (first, known) in [("@layer a, b;", true), ("@layer a {}", false), ("@layer a { b { top:0 } }", false), ("@media print {}", false)] {
+        let sh = parse_sheet("$first $last", "")
+        let found = false
+        for at in sh.at_rules { if at.name == "namespace" { found = true } }
+        assert found == known
+    }
+}
