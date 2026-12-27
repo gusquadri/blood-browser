@@ -1,0 +1,65 @@
+name: Fork build
+# Release program for Apple silicon and the unit tests, for this fork's own branch. Publishes nothing: the program is a workflow artifact.
+on:
+  push:
+    branches: [real-window]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  program:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"
+          time ./install.sh build --prefix "$RUNNER_TEMP/stage"
+          echo "PROGRAM=$RUNNER_TEMP/stage/bin/blood-browser" >>"$GITHUB_ENV"
+      - name: Sign
+        run: |
+          codesign --force --sign - --identifier dev.context.blood-browser "$PROGRAM"
+          mkdir -p out
+          gzip -9nc "$PROGRAM" >out/blood-browser-macos-arm64.gz
+          (cd out && shasum -a 256 *.gz | tee SHA256SUMS)
+      # Uploaded before the checks, so that a failing check still leaves a program to look at.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: blood-browser-macos-arm64
+          path: out/
+          retention-days: 14
+      - name: Smoke tests
+        run: |
+          "$PROGRAM" version
+          node tests/smoke/smoke.mjs "$PROGRAM" --js
+          node packaging/font-smoke.mjs "$PROGRAM"
+
+  tests:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      # The in-process development backend swaps on this 7 GB runner; see programs.yml.
+      BLOOD_DEV_BACKEND: llvm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compiler
+        run: |
+          version=$(sed -n 's/.*toolchain: "\([^"]*\)".*/\1/p' workspace.blood)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/blood-install.sh" "https://raw.githubusercontent.com/anomalyco/blood/v$version/tools/install/install.sh"
+          echo "56f2d69efbca86a911f67daf073b426152a68a7cae29757f5aa83f20b8008a10  $RUNNER_TEMP/blood-install.sh" | shasum -a 256 -c -
+          sh "$RUNNER_TEMP/blood-install.sh" --version "$version"
+          echo "$HOME/.blood/bin" >>"$GITHUB_PATH"
+      - run: blood pkg fetch
+      - run: blood check
+      - run: blood test --all-reaching --slowest 30
