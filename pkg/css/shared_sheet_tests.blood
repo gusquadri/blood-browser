@@ -1,0 +1,140 @@
+/// Sheets that many shadow trees adopt: their rules are indexed once and still count in each tree.
+namespace css
+
+/// The author sheets when `trees` adopt these, in this order. As the page does it, only the first holds the rules.
+priv fn adopted_by(made: [Sheet], trees: [(base.NodeId, u64)]) -> Vec<Sheet> {
+    let out: Vec<Sheet> = []
+    let first: Map<u64, u32> = Map.new()
+    for pair in trees {
+        let sh = if first.lookup(pair.1) is .Some(same) { Sheet { base_url: "", source: "", edition: made[pair.1].edition, same } }
+            else { first.insert(pair.1, out.len().to_u32()); made[pair.1].clone() }
+        if pair.0.is_some() { sh.in_tree(pair.0) }
+        out.push(move sh)
+    }
+    out
+}
+priv fn count_refs(e: Engine) -> u64 {
+    let n = 0u64
+    for own in e.scoped {
+        n += own.other.len() + own.slotted.len() + own.parts.len()
+        for name in own.ids.keys_view() { if own.ids.get_view(name) is .Some(rs) { n += rs.len() } }
+        for name in own.classes.keys_view() { if own.classes.get_view(name) is .Some(rs) { n += rs.len() } }
+        for name in own.tags.keys_view() { if own.tags.get_view(name) is .Some(rs) { n += rs.len() } }
+    }
+    n
+}
+
+test "a sheet that many trees adopt is indexed once" {
+    let d = dom.Document.new()
+    let trees: Vec<(base.NodeId, u64)> = []
+    let items: Vec<base.NodeId> = []
+    for _k in 0..60 {
+        let h = d.create_element("x-box")
+        d.append(d.root, h)
+        let root = d.create_shadow(h, 0)
+        let i = d.create_element("i")
+        d.append(root, i)
+        items.push(i)
+        trees.push((root, 0))
+    }
+    let made = [parse_sheet("i { width:3px } .a { width:4px } #p, * { height:5px } ::slotted(b) { order:1 } b::part(z) { order:2 } :host { order:3 }", "")]
+    let e = Engine.new(Media {})
+    e.discover_shadow_styles = false
+    e.set_sheets(adopted_by(made, trees[0..1]))
+    let one = count_refs(e)
+    assert e.scoped.len() == 1 && one == 7
+    let built_in = e.index.other.len()
+    e.set_sheets(adopted_by(made, trees))
+    assert e.scoped.len() == 1 && count_refs(e) == one && e.index.other.len() == built_in
+    let st = e.style_all(mut d)
+    for i in items { assert computed_text(st, i, .None, "width") == "3px" && computed_text(st, i, .None, "height") == "5px" }
+}
+
+test "each tree has its own order of shared sheets and layers" {
+    let d = dom.Document.new()
+    let roots: Vec<base.NodeId> = []
+    let items: Vec<base.NodeId> = []
+    let lights: Vec<base.NodeId> = []
+    for _k in 0..4 {
+        let h = d.create_element("x-box")
+        d.append(d.root, h)
+        let root = d.create_shadow(h, 0)
+        let slot = d.create_element("slot")
+        d.append(root, slot)
+        let i = d.create_element("i")
+        let part = d.atoms.intern("part")
+        d.set_attr(i, part, "z")
+        d.append(root, i)
+        let light = d.create_element("b")
+        d.append(h, light)
+        roots.push(root); items.push(i); lights.push(light)
+    }
+    let a = parse_sheet("@layer low { i { width:1px } } @layer high { i { width:2px } } i { color:red } :host { height:1px } ::slotted(b) { order:1 }", "")
+    let b = parse_sheet("@layer high { i { margin-left:2px } } @layer low { i { margin-left:1px } } i { color:blue } :host { height:2px } ::slotted(b) { order:2 }", "")
+    let c = parse_sheet("x-box::part(z) { opacity:0.5 }", "")
+    let made = [move a, move b, move c]
+    let e = Engine.new(Media {})
+    e.discover_shadow_styles = false
+    // The first tree has a before b, the second the other way round, the third a on both sides of b, the last none.
+    let none = base.NO_NODE
+    e.set_sheets(adopted_by(made, [(none, 2), (roots[0], 0), (roots[0], 1), (roots[1], 1), (roots[1], 0), (roots[2], 0), (roots[2], 1), (roots[2], 0)]))
+    let st = e.style_all(mut d)
+    let look = [[computed_text(st, items[k], .None, "width"), computed_text(st, items[k], .None, "margin-left"), computed_text(st, items[k], .None, "color"),
+        computed_text(st, d.at(roots[k]).host, .None, "height"), computed_text(st, lights[k], .None, "order"), computed_text(st, items[k], .None, "opacity")] for k in 0..4]
+    assert look[0] == ["2px", "2px", "rgb(0, 0, 255)", "2px", "2", "0.5"]
+    assert look[1] == ["1px", "1px", "rgb(255, 0, 0)", "1px", "1", "0.5"]
+    assert look[2] == ["2px", "2px", "rgb(255, 0, 0)", "1px", "1", "0.5"]
+    assert look[3] == ["auto", "0px", "rgb(0, 0, 0)", "auto", "0", "0.5"]
+}
+
+test "a sheet of the document and of a tree counts in both" {
+    let d = dom.Document.new()
+    let h = d.create_element("x-box")
+    d.append(d.root, h)
+    let root = d.create_shadow(h, 0)
+    let inside = d.create_element("i")
+    d.append(root, inside)
+    let outside = d.create_element("i")
+    d.append(d.root, outside)
+    let made = [parse_sheet("i { width:3px } @media (max-width: 500px) { i { width:4px } }", "")]
+    let e = Engine.new(Media {})
+    e.discover_shadow_styles = false
+    e.set_sheets(adopted_by(made, [(base.NO_NODE, 0), (root, 0)]))
+    let st = e.style_all(mut d)
+    assert computed_text(st, inside, .None, "width") == "3px" && computed_text(st, outside, .None, "width") == "3px"
+    e.media.width = 400.0
+    e.restyle(mut d, mut st)
+    assert computed_text(st, inside, .None, "width") == "4px" && computed_text(st, outside, .None, "width") == "4px"
+    e.set_sheets(adopted_by(made, [(root, 0)]))
+    e.restyle(mut d, mut st)
+    assert computed_text(st, inside, .None, "width") == "4px" && computed_text(st, outside, .None, "width") == "auto"
+}
+
+test "a sheet reaches who is slotted through a slot" {
+    // <x-a><i></i> with <x-b><slot></slot></x-b> inside, and a slot in there.
+    let d = dom.Document.new()
+    let html = d.create_element("html")
+    d.append(d.root, html)
+    let outer = d.create_element("x-a")
+    d.append(html, outer)
+    let item = d.create_element("i")
+    d.append(outer, item)
+    let inner = d.create_element("x-b")
+    d.append(d.create_shadow(outer, 0), inner)
+    d.append(inner, d.create_element("slot"))
+    let root = d.create_shadow(inner, 0)
+    d.append(root, d.create_element("slot"))
+    let e = Engine.new(Media {})
+    e.discover_shadow_styles = false
+    let st = e.style_all(mut d)
+    d.log_mutations = true
+    let sh = parse_sheet("::slotted(i) { width:4px }", "")
+    sh.edition = 1
+    sh.in_tree(root)
+    e.set_sheets([move sh])
+    e.restyle(mut d, mut st)
+    assert computed_text(st, item, .None, "width") == "4px"
+    e.set_sheets([])
+    e.restyle(mut d, mut st)
+    assert computed_text(st, item, .None, "width") == "auto"
+}

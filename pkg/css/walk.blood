@@ -448,6 +448,7 @@ priv fn style_tree(e: Engine, mut doc: dom.Document, mut st: Styles, mut plan: P
             }
         }
     }
+    let plain = Adoption { sheet:OWN_RULES,index:0 }
     let universal:[Ref] = if reduce { filtered.view_of() } else { e.index.other.view_of() }
     if top == doc.root {
         let estimate = std.num.min(doc.nodes.len(), std.num.min((e.index.classes.len() + e.index.ids.len()) * 4 + 16, 8192))
@@ -526,7 +527,7 @@ priv fn style_tree(e: Engine, mut doc: dom.Document, mut st: Styles, mut plan: P
                 subject = mark_element(mut child,doc,doc.at(n))
                 masks.push(child)
             } else { subject = own_bits(doc,doc.at(n)) }
-            collect(e, doc, n, universal, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work)
+            collect(e, doc, n, universal, plain, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work)
             if e.index.tags.get_view(doc.atoms.text(el.name)) is .Some(rs) {
                 if rs.len() >= 12 && rs.len() <= remaining && !by_tag.contains(el.name.ix) {
                     remaining -= rs.len()
@@ -540,13 +541,14 @@ priv fn style_tree(e: Engine, mut doc: dom.Document, mut st: Styles, mut plan: P
                     by_tag.insert(el.name.ix,move keep)
                 }
                 if rs.len() >= 12 && by_tag.get_view(el.name.ix) is .Some(fewer) {
-                    collect(e, doc, n, fewer.view_of(), tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work)
-                } else { collect(e, doc, n, rs.view_of(), tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work) }
+                    collect(e, doc, n, fewer.view_of(), plain, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work)
+                } else { collect(e, doc, n, rs.view_of(), plain, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work) }
             }
-            if el.id != base.NO_ATOM && selector_bucket(e.index.ids, doc.atoms.text(el.id), e.quirks) is .Some(rs) { collect(e, doc, n, rs.view_of(), tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work) }
+            if el.id != base.NO_ATOM && selector_bucket(e.index.ids, doc.atoms.text(el.id), e.quirks) is .Some(rs) { collect(e, doc, n, rs.view_of(), plain, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work) }
             for cl in el.classes {
-                if selector_bucket(e.index.classes, doc.atoms.text(cl), e.quirks) is .Some(rs) { collect(e, doc, n, rs.view_of(), tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work) }
+                if selector_bucket(e.index.classes, doc.atoms.text(cl), e.quirks) is .Some(rs) { collect(e, doc, n, rs.view_of(), plain, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work) }
             }
+            collect_scoped(e, doc, n, tree, masks[level], subject, ordinal, st, mut hits, mut left, mut work)
             }
             // Equal img attributes can have different source hints.
             let share = !(el.name == base.atom.IMG && doc.is_element(el.parent,base.atom.PICTURE))
@@ -838,6 +840,7 @@ priv fn sheets_applied(mut e:Engine) {
     e.sheet_names.clear()
     e.sheet_insides.clear()
     e.sheet_trees.clear()
+    e.sheet_slots.clear()
 }
 
 priv fn renew(mut e: Engine, mut doc: dom.Document, mut styles: Styles) {

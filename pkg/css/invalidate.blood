@@ -883,6 +883,14 @@ priv fn restyle_plan(e:Engine, d:dom.Document, styled:[u32], changes:[dom.Change
             if n.is_none() { continue }
             plan.deep.insert(host.ix)
             if !seen.contains(n.ix) { seen.insert(n.ix); plan.roots.push(n) }
+            if !e.sheet_slots.contains(t.ix) { continue }
+            // Who is in a slot that is a child of the host is slotted into this tree too.
+            let at = host
+            while holds_slot(d,at) {
+                at = d.at(d.root_of(at)).host
+                if at.is_none() { break }
+                plan.deep.insert(at.ix)
+            }
         }
     }
     if plan.everywhere { plan.roots.clear(); plan.alone.clear() }
@@ -914,6 +922,14 @@ priv fn place_changed(reads:Map<u32,Subjects>, d:dom.Document, n:base.NodeId, in
         if s.inside { plan.deep.insert(inside.ix); plan.why |= W_PLACE }
     }
 }
+priv fn holds_slot(d:dom.Document, n:base.NodeId) -> bool {
+    let c = d.at(n).first
+    while c.is_some() {
+        if d.is_element(c,base.atom.SLOT) { return true }
+        c = d.at(c).next
+    }
+    false
+}
 priv fn outermost(d:dom.Document, mut roots:Vec<base.NodeId>, seen:Set<u32>) {
     roots.retain { n =>
         let p = d.at(n).parent
@@ -933,6 +949,8 @@ priv struct Outline {
     whole:bool = false
     /// It names layers.
     layered:bool = false
+    /// It has `::slotted()`. Only asked for in shadow trees.
+    slotted:bool = false
     /// Every subject has at least one of these names, or is inside of an element with one of `insides`.
     names:Vec<u32> = []
     insides:Vec<u32> = []
@@ -942,6 +960,8 @@ priv fn outline(sh:Sheet, held:Sheet) -> Outline {
     let out = Outline { edition:sh.edition,tree:sh.tree }
     for at in held.at_rules { if at.name is "property" | "counter-style" { out.general = true } }
     if !held.layers.is_empty() { out.layered = true }
+    // The names aren't asked for: see `note_outline`. Every rule in a layer has it among the sheet's.
+    if sh.tree.is_some() { return out }
     for rule in held.rules {
         if !rule.layer_name.is_empty() { out.layered = true }
         if out.general { break }
@@ -1019,9 +1039,12 @@ priv fn note_sheets(mut e:Engine) {
             if last is .Some(k) && k > j { e.sheets_new = true }
             last = .Some(j)
             kept.insert(j)
-            now.push(Outline { edition:sh.edition,tree:sh.tree,general:old[j].general,layered:old[j].layered,whole:old[j].whole,names:std.mem.take(mut old[j].names),insides:std.mem.take(mut old[j].insides) })
+            now.push(Outline { edition:sh.edition,tree:sh.tree,general:old[j].general,layered:old[j].layered,slotted:old[j].slotted,whole:old[j].whole,names:std.mem.take(mut old[j].names),insides:std.mem.take(mut old[j].insides) })
         } else {
             let o = outline(sh,e.sheets[holder(e.sheets,i.to_u32(),e.author_start)])
+            if e.adoptions.get_view(sh.tree.ix) is .Some(list) {
+                for by in list.view_of() { if by.sheet == i.to_u32() { o.slotted = !e.scoped[by.index].slotted.is_empty(); break } }
+            }
             note_outline(mut e,o)
             now.push(move o)
         }
@@ -1032,7 +1055,11 @@ priv fn note_sheets(mut e:Engine) {
 priv fn note_outline(mut e:Engine, o:Outline) {
     if o.general || o.layered && !e.layers_kept { e.sheets_new = true }
     // Whatever a shadow tree's sheet says, it says to the host and what is in it.
-    if o.tree.is_some() { e.sheet_trees.push(o.tree); return }
+    if o.tree.is_some() {
+        e.sheet_trees.push(o.tree)
+        if o.slotted { e.sheet_slots.insert(o.tree.ix) }
+        return
+    }
     if o.whole { e.sheets_whole = true }
     for name in o.names { e.sheet_names.insert(name) }
     for name in o.insides { e.sheet_insides.insert(name) }

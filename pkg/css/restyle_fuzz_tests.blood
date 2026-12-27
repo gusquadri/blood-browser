@@ -678,3 +678,156 @@ test "a query finds what matching every element finds" (seed: u64) {
     }
     assert kept.len() == n && (n != 0 || one.is_empty())
 }
+
+/// A rule and what an element needs for the index to offer it: matching takes that for granted.
+priv struct Tried { r: Ref, id: str, class: str, tag: str, foreign: str }
+
+/// Every rule of every shadow tree's sheets, under the number of the sheet there, to try on every element.
+priv fn all_refs(e: Engine) -> Vec<Tried> {
+    let out: Vec<Tried> = []
+    for i in e.author_start.to_u64()..e.sheets.len() {
+        let sh = e.sheets[i]
+        if sh.tree.is_none() { continue }
+        let held = e.sheets[holder(e.sheets, i.to_u32(), e.author_start)]
+        for j in 0..held.rules.len() {
+            let rule = held.rules[j]
+            let layer_id = if rule.layer_name.is_empty() { std.u32.MAX } else { e.layers.get(layer_key(sh, i, e.author_start, rule.layer_name)) ?? std.u32.MAX }
+            for k in 0..rule.selectors.items.len() {
+                let sel = rule.selectors.items[k]
+                let c = sel.parts[sel.parts.len() - 1]
+                let host = false
+                for t in c.tests { if t.k is kw.HOST | kw.HOST_CONTEXT { host = true } }
+                let r = RuleKey { sheet: i.to_u32(), rule: j.to_u32(), sel: k.to_u32(), layer_id, block_id: 0, origin: 2, phases: 0, fields: 0 }
+                let across = crosses(c, kw.SLOTTED) || crosses(c, kw.PART)
+                let all = Ref { projected: across, subject: 0, bloom: Needs {}, hit: Hit { r, spec: sel.spec, pseudo: sel.pseudo }, direct: false, root_only: false, host, state: 0 }
+                if across { out.push(Tried { r: all, id: "", class: "", tag: "", foreign: "" }); continue }
+                out.push(Tried { r: all, id: c.id.clone(), class: if c.classes.is_empty() { "" } else { c.classes[0].clone() }, tag: c.tag.clone(), foreign: c.foreign_tag.clone() })
+            }
+        }
+    }
+    out
+}
+priv fn told(mut hits: Vec<Hit>) -> Vec<str> {
+    let out = ["${h.r.sheet}.${h.r.rule}.${h.r.sel} layer ${h.r.layer_id} depth ${h.encapsulation} from ${h.distance}" for h in hits]
+    out.sort()
+    out
+}
+/// Whether the rules found for the elements of `tree`, and of the trees inside, are those that match.
+priv fn compare_hits(e: Engine, d: dom.Document, st: Styles, refs: [Tried], tree: base.NodeId, mut found: u64) -> str {
+    let plain = Adoption { sheet: OWN_RULES, index: 0 }
+    let anything = PathFilter { bits: [std.u64.MAX; 16] }
+    let work = Work { tree }
+    let n = tree
+    while n.is_some() {
+        if d.at(n).kind is .Element {
+            let quick: Vec<Hit> = []
+            let slow: Vec<Hit> = []
+            let left = ALL
+            collect_scoped(e, d, n, tree, anything, std.u64.MAX, 0, st, mut quick, mut left, mut work)
+            left = ALL
+            let offered: Vec<Ref> = []
+            let name = d.atoms.text(d.at(n).name)
+            for t in refs {
+                let classed = false
+                for cl in d.at(n).classes { if d.atoms.text(cl) == t.class { classed = true } }
+                let ok = if t.id != "" { d.at(n).id != base.NO_ATOM && d.atoms.text(d.at(n).id) == t.id }
+                    else if t.class != "" { classed }
+                    else { t.tag == "" || name == t.tag || (t.foreign != "" && name == t.foreign) }
+                if ok { offered.push(t.r) }
+            }
+            collect(e, d, n, offered, plain, tree, anything, std.u64.MAX, 0, st, mut slow, mut left, mut work)
+            found += slow.len()
+            let a = told(mut quick)
+            let b = told(mut slow)
+            if a != b { return "element ${n.ix}\nfound $a\nmatch $b" }
+            if d.at(n).shadow.is_some() {
+                let why = compare_hits(e, d, st, refs, d.at(n).shadow, mut found)
+                if why != "" { return why }
+            }
+        }
+        n = d.next_in(n, tree)
+    }
+    ""
+}
+
+test "shared sheets give what their rules give in every tree" (seed: u64) {
+    let r = Dice { x: seed }
+    let d = dom.Document.new()
+    let html = d.create_element("html")
+    d.append(d.root, html)
+    let made: Vec<base.NodeId> = [html]
+    let roots: Vec<base.NodeId> = []
+    for _k in 0..12 + r.roll(20) {
+        let c = rand_node(mut r, mut d, mut made)
+        let to = made[r.roll(made.len())]
+        if r.roll(3) == 0 && d.at(to).shadow.is_some() { to = d.at(to).shadow }
+        if holds(d, c, to) { continue }
+        d.append(to, c)
+        if r.roll(3) != 0 || !(d.at(c).kind is .Element) { continue }
+        let root = d.create_shadow(c, 0)
+        roots.push(root)
+        // Slots inside of a host send its children further in.
+        let slot = d.create_element("slot")
+        if r.roll(3) == 0 { d.set_attr(slot, base.atom.NAME, "s") }
+        made.push(slot)
+        if r.roll(3) == 0 {
+            let next = d.create_element("x-y")
+            made.push(next)
+            d.append(root, next)
+            d.append(next, slot)
+            let part = d.atoms.intern("exportparts")
+            d.set_attr(next, part, r.pick(["z", "z:z", "y"]))
+            let deep = d.create_shadow(next, 0)
+            roots.push(deep)
+            let last = d.create_element("slot")
+            made.push(last)
+            d.append(deep, last)
+        } else { d.append(root, slot) }
+    }
+    let sheets: Vec<Sheet> = []
+    let texts = ""
+    for k in 0..4 {
+        let text = rand_sheet(mut r, true)
+        if r.roll(2) == 0 { text.push(r.pick(["@layer l { .a { width:3px } } @layer m { i { width:3px } }", "@layer m, l; @layer l { ::slotted(*) { width:4px } }", "@layer { i { order:5 } }"])) }
+        text.push(r.pick(["", "::part(z) { height:9px }", "x-y::part(z) { height:8px }", "::slotted(b) { height:7px }", ":host { height:6px }"]))
+        texts.push("\nSHEET $k $text")
+        let sh = parse_sheet(text, "")
+        sh.edition = k + 1
+        sheets.push(move sh)
+    }
+    let e = Engine.new(Media {})
+    e.discover_shadow_styles = false
+    let st = e.style_all(mut d)
+    d.log_mutations = true
+    let pairs: Vec<(base.NodeId, u64)> = []
+    for round in 0..6 {
+        // Some trees lose a sheet, others get one, maybe a second time.
+        let next: Vec<(base.NodeId, u64)> = []
+        for pair in pairs { if r.roll(5) != 0 { next.push(pair) } }
+        for root in roots { if r.roll(3) == 0 { next.push((root, r.roll(4))) } }
+        if r.roll(4) == 0 { next.push((base.NO_NODE, r.roll(4))) }
+        next.sort_by { a, b => a.0.ix.wrapping_add(1).cmp(b.0.ix.wrapping_add(1)) }
+        pairs = move next
+        e.set_sheets(adopted_by(sheets, pairs))
+        for _k in 0..r.roll(3) { rand_edit(mut r, mut d, mut made) }
+        e.restyle(mut d, mut st)
+        let whole = Engine.new(Media {})
+        whole.discover_shadow_styles = false
+        // The same without sharing.
+        let apart: Vec<Sheet> = []
+        for pair in pairs { let sh = sheets[pair.1].clone(); if pair.0.is_some() { sh.in_tree(pair.0) }; apart.push(move sh) }
+        whole.set_sheets(move apart)
+        let fresh = whole.style_all(mut d)
+        let found = 0u64
+        let why = first_difference(d, st, fresh)
+        if why == "" { why = compare_hits(e, d, st, all_refs(e), d.root, mut found) }
+        if why != "" {
+            let tree = ""
+            dump(d, d.root, 0, mut tree)
+            let which = ["${p.0.ix}:${p.1}" for p in pairs]
+            let _ = dbg("seed $seed round $round\n$why\n$which\n$texts\n$tree")
+            assert why == ""
+        }
+        d.changes.clear()
+    }
+}
