@@ -189,12 +189,19 @@ pub fn Screen_width(rt: js.Runtime) -> i32 { if rt.host.tools.desktop is .Some(s
 pub fn Screen_height(rt: js.Runtime) -> i32 { if rt.host.tools.desktop is .Some(size) { size.h.to_i32() } else { rt.host.o.height.to_i32() } }
 pub fn Screen_avail_width(rt: js.Runtime) -> i32 { let (l, _, r, _) = screen_edges(rt); Screen_width(rt) - l - r }
 pub fn Screen_avail_height(rt: js.Runtime) -> i32 { let (_, t, _, b) = screen_edges(rt); Screen_height(rt) - t - b }
-pub fn Screen_avail_left(rt: js.Runtime) -> i32 { screen_edges(rt).0 }
-pub fn Screen_avail_top(rt: js.Runtime) -> i32 { screen_edges(rt).1 }
-pub fn Screen_color_depth(rt: js.Runtime) -> u32 { rt.host.o.identity.screen.depth }
-pub fn Screen_pixel_depth(rt: js.Runtime) -> u32 { rt.host.o.identity.screen.depth }
+pub fn Screen_avail_left(rt: js.Runtime) -> i32 { (if monitor_of(rt) is .Some(m) { m.x } else { 0 }) + screen_edges(rt).0 }
+pub fn Screen_avail_top(rt: js.Runtime) -> i32 { (if monitor_of(rt) is .Some(m) { m.y } else { 0 }) + screen_edges(rt).1 }
+pub fn Screen_color_depth(rt: js.Runtime) -> u32 { if monitor_of(rt) is .Some(m) { m.depth } else { rt.host.o.identity.screen.depth } }
+pub fn Screen_pixel_depth(rt: js.Runtime) -> u32 { Screen_color_depth(rt) }
+pub fn Screen_is_extended(rt: js.Runtime) -> bool { if rt.host.tools.monitor is .Some(m) { m.extended } else { false } }
+/// The screen the window is on, unless a client says that it is of another size.
+priv fn monitor_of(rt: js.Runtime) -> Option<Monitor> {
+    let .Some(m) = rt.host.tools.monitor else { return .None }
+    if Screen_width(rt) == m.width && Screen_height(rt) == m.height { .Some(m) } else { .None }
+}
 /// What the system keeps for itself: left, top, right and bottom. A client's own screen has none.
 priv fn screen_edges(rt: js.Runtime) -> (i32, i32, i32, i32) {
+    if monitor_of(rt) is .Some(m) { return m.edges }
     let s:view IdentityScreen = rt.host.o.identity.screen
     if !rt.host.o.identity.on || Screen_width(rt) != s.width.to_i32() || Screen_height(rt) != s.height.to_i32() { return (0, 0, 0, 0) }
     (s.left.to_i32(), s.top.to_i32(), s.right.to_i32(), s.bottom.to_i32())

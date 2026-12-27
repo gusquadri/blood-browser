@@ -107,7 +107,7 @@ priv fn pointer_target(mut rt: js.Runtime, node: base.NodeId, pt: base.Point, mo
         }
     }
     if !moving { return }
-    if WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc) {
+    if WindowOrWorkerGlobalScope_is_secure_context(rt) {
         let _ = mouse_notify(mut rt, n, "pointerrawupdate", 0, base.NO_NODE)
     }
     let _ = mouse_notify(mut rt, n, "pointermove", 0, base.NO_NODE)

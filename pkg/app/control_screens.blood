@@ -123,7 +123,8 @@ priv fn sync_window(mut f:Front,t:u32) needs { std.sys.Poll, Sys } {
     let d = display_at(f,home,target.desktop_window)
     let w = placed(target.desktop_window,d)
     let hidden = !target.active_tab || w.state=="minimized"
-    let text = "{\"op\":\"desktop\",\"bounds\":${browser_bounds(w)},\"hidden\":$hidden,\"screenWidth\":${d.width},\"screenHeight\":${d.height}}"
+    let screen = display_json(d,!f.contexts[home].screens.is_empty())
+    let text = "{\"op\":\"desktop\",\"bounds\":${browser_bounds(w)},\"hidden\":$hidden,\"screen\":$screen}"
     control(mut f,t.to_u64(),text)
 }
 
@@ -225,29 +226,39 @@ priv fn desktop_command(mut f:Front,s:u32,method:str,v:std.json.Value) -> str ne
 
 priv fn apply_desktop(mut c:Cdp,mut p:web.Page,v:std.json.Value) {
     let w = j_at(v,"bounds")
-    let hidden = j_bool(v,"hidden",false)
-    let changed = p.host.tools.minimized != hidden
-    p.host.tools.minimized = hidden
+    let screen = j_at(v,"screen")
+    let full = j_str(w,"windowState") == "fullscreen"
     p.host.tools.window_x = j_num(w,"left",0.0).to_i32()
     p.host.tools.window_y = j_num(w,"top",0.0).to_i32()
-    c.actual_screen = .Some(base.Size { w:j_num(v,"screenWidth",800.0).to_f32(), h:j_num(v,"screenHeight",600.0).to_f32() })
+    c.actual_screen = .Some(base.Size { w:j_num(screen,"width",800.0).to_f32(), h:j_num(screen,"height",600.0).to_f32() })
+    c.window_scale = j_num(screen,"devicePixelRatio",1.0).to_f32()
+    p.host.tools.monitor = .Some(monitor(screen))
     if !c.override_screen { let screen = c.actual_screen.clone(); set_desktop(mut c, mut p, screen) }
     c.config.width = j_num(w,"width",800.0).to_u32()
     c.config.height = j_num(w,"height",600.0).to_u32()
     p.host.tools.outer_size = .Some(base.Size { w:c.config.width.to_f32(),h:c.config.height.to_f32() })
+    if p.host.o.fullscreen != full {
+        p.host.o.fullscreen = full
+        media_changed(mut c,mut p)
+    }
     if c.config.identity.on {
         // The window's own bars take their part of it.
-        c.config.height = std.num.max(c.config.height.saturating_sub(c.config.identity.window.bar),1)
+        c.config.height = std.num.max(c.config.height.saturating_sub(window_bar(c,p)),1)
         outer_window(c,mut p)
     }
     if !c.override_size {
-        let scale = p.host.o.scale
+        let scale = c.window_scale
         resize(mut c,mut p,c.config.width.to_f32(),c.config.height.to_f32(),scale)
     }
-    if changed && p.host.view.scripts.realm != web.NO_SLOT && p.open_heap(p.top) is .Some(h) {
-        let doc = p.runtimes[h.ix].host.doc.root
-        let target = web.node_target(p.runtimes[h.ix].host.doc,doc)
-        let _ = web.fire_event(mut p.runtimes[h.ix],target,"visibilitychange",true,false,false)
-        p.close_heap(h)
-    }
+    show_window(mut p,!j_bool(v,"hidden",false))
+}
+
+/// What `display_json` says, for scripts.
+priv fn monitor(v:std.json.Value) -> web.Monitor {
+    let (x,y) = (j_num(v,"left",0.0).to_i32(),j_num(v,"top",0.0).to_i32())
+    let (width,height) = (j_num(v,"width",0.0).to_i32(),j_num(v,"height",0.0).to_i32())
+    let (l,t) = (j_num(v,"availLeft",0.0).to_i32()-x,j_num(v,"availTop",0.0).to_i32()-y)
+    let r = width-l-j_num(v,"availWidth",0.0).to_i32()
+    let b = height-t-j_num(v,"availHeight",0.0).to_i32()
+    web.Monitor { x,y,width,height,edges:(l,t,r,b),depth:j_num(v,"colorDepth",24.0).to_u32(),extended:j_bool(v,"isExtended",false) }
 }

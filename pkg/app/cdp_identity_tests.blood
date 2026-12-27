@@ -58,7 +58,7 @@ test "what a client says of the agent is completed, and yields to the identity's
 test "a page sees the device from its first script on" {
     let c = device_page(read_identity(DEVICE)?)
     // A named zone comes from a file of the system, which an offline page waits for in vain.
-    c.config.identity.timezone = "GMT-3"
+    c.config.identity.timezone = "GMT-03:00"
     c.config.width = 1200
     c.config.height = 813
     let p = web.Page.open(net.Handle.offline()?, page_options_of(c.config))
@@ -73,4 +73,55 @@ test "a page sees the device from its first script on" {
         """, "https://example.test/")
     p.wait(.Load, 2000)?
     assert p.evaluate("seen")? == "\"Win32|Google Inc.|12|16|pt-BR|false|1920|1032|1200|813|1200|900|10|20|-03:00|Windows\""
+}
+
+priv fn desktop_news(win: ClientWindow, screen: Display, hidden: bool) -> std.json.Value {
+    std.json.Value.parse("{\"bounds\":${browser_bounds(placed(win, screen))},\"hidden\":$hidden,\"screen\":${display_json(screen, true)}}") ?? .Null
+}
+
+test "a page sees the screen its window is on, and what happens to the window" {
+    let c = device_page(read_identity(DEVICE)?)
+    c.config.identity.timezone = "GMT-03:00"
+    c.config.width = 1200
+    c.config.height = 813
+    let p = web.Page.open(net.Handle.offline()?, page_options_of(c.config))
+    defer p.close()
+    assume_identity(mut c, mut p)
+    let _ = p.set_content("""
+        <body><input id=i><script>
+        var seen = [], full = matchMedia('(display-mode: fullscreen)');
+        for (const name of ['resize', 'focus', 'blur']) addEventListener(name, e => seen.push(e.target === window ? name : name + ' input'), true);
+        document.addEventListener('visibilitychange', () => seen.push(document.visibilityState));
+        full.onchange = () => seen.push('full ' + full.matches);
+        var look = () => [screen.width, screen.height, screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight, screen.colorDepth, screen.isExtended,
+            devicePixelRatio, outerWidth, outerHeight, innerWidth, innerHeight, screenX, screenY].join();
+        var events = () => seen.splice(0).join();
+        </script>
+        """, "https://example.test/")
+    p.wait(.Load, 2000)?
+    p.wait(.Delay(40), 1000)?
+    let second = Display { id: "b", x: 1920, y: 0, width: 2560, height: 1440, t: 25, b: 70, scale: 1.5, depth: 30 }
+    let window = ClientWindow { t: 1, x: 2000, y: 100, width: 1200, height: 900 }
+    apply_desktop(mut c, mut p, desktop_news(window, second, false))
+    p.wait(.Delay(40), 1000)?
+    assert p.evaluate("look()")? == "\"2560,1440,1920,25,2560,1345,30,true,1.5,1200,900,1200,813,2000,100\""
+    let _ = p.evaluate("events()")?
+    window.state = "fullscreen"
+    apply_desktop(mut c, mut p, desktop_news(window, second, false))
+    p.wait(.Delay(40), 1000)?
+    assert p.evaluate("look()")? == "\"2560,1440,1920,25,2560,1345,30,true,1.5,2560,1440,2560,1440,1920,0\""
+    assert p.evaluate("events()")? == "\"resize,full true\""
+    window.state = "normal"
+    apply_desktop(mut c, mut p, desktop_news(window, second, false))
+    p.wait(.Delay(40), 1000)?
+    assert p.evaluate("[events(), innerHeight, full.matches].join()")? == "\"resize,full false,813,false\""
+    let _ = p.evaluate("i.focus(); events()")?
+    apply_desktop(mut c, mut p, desktop_news(window, second, true))
+    assert p.evaluate("[events(), document.hasFocus()].join()")? == "\"blur input,blur,hidden,false\""
+    apply_desktop(mut c, mut p, desktop_news(window, second, false))
+    assert p.evaluate("[events(), document.hasFocus()].join()")? == "\"focus,focus input,visible,true\""
+    // A client that keeps the page focused keeps it in sight too.
+    p.host.tools.force_focus = true
+    apply_desktop(mut c, mut p, desktop_news(window, second, true))
+    assert p.evaluate("[events(), document.hasFocus(), document.visibilityState].join()")? == "\",true,visible\""
 }

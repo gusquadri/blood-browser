@@ -48,6 +48,18 @@ pub struct PermissionOverride { pub origin: str, pub name: str, pub state: str }
 /// A drag that started in document `doc`: what it carries by type, and `drag_mask`.
 pub struct ToolDrag { pub doc: u32, pub items: Vec<(str, str)>, pub mask: u32 }
 
+/// The screen that the window is on: its place on the desktop, its size, and what the system keeps for itself at
+/// the left, top, right and bottom.
+@derive(Copy)
+pub struct Monitor {
+    pub x: i32, pub y: i32
+    pub width: i32, pub height: i32
+    pub edges: (i32, i32, i32, i32)
+    pub depth: u32 = 24
+    /// The desktop has other screens.
+    pub extended: bool = false
+}
+
 pub linear struct Tools {
     pub bypass_service: bool = false
     /// Documents from now on have no Content Security Policy.
@@ -56,6 +68,7 @@ pub linear struct Tools {
     pub asked: bool = false
     /// Virtual desktop supplied by a headless client window, if any.
     pub desktop: Option<base.Size> = .None
+    pub monitor: Option<Monitor> = .None
     pub outer_size: Option<base.Size> = .None
     pub window_x: i32 = 0
     pub window_y: i32 = 0
@@ -543,7 +556,7 @@ pub fn tools_bind(mut rt: js.Runtime, name: str) {
 
 /// Also run for fresh documents while an adapter override is active.
 pub fn expose_adapter(mut rt: js.Runtime) {
-    if !WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc) { return }
+    if !WindowOrWorkerGlobalScope_is_secure_context(rt) { return }
     let nav = Window_navigator(mut rt)
     let key = rt.key("bluetooth")
     if (rt.get_own(nav.ix(),key) ?? return).is_some() { return }
@@ -1024,7 +1037,7 @@ pub struct TestRegistration {
 }
 
 pub fn expose_test_credentials(mut rt: js.Runtime) {
-    if !WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc) { return }
+    if !WindowOrWorkerGlobalScope_is_secure_context(rt) { return }
     let win = rt.host.window_of(rt.host.at)
     let u = std.url.parse(rt.host.doc.url) ?? return
     if !(u.host is "localhost" | "127.0.0.1" | "[::1]" || u.host.ends_with(".localhost")) { return }

@@ -206,7 +206,7 @@ priv fn get_test_key(mut rt: js.Runtime, options: js.Value, win: u32, rp: str, c
 
 priv fn test_credentials(mut rt: js.Runtime, id: u32, arg: js.Value) -> js.Value fails { js.Throw } {
     let url = std.url.parse(rt.host.doc.url) ?? fail auth_error(mut rt,"SecurityError")
-    if !web.WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc) || !(url.host is "localhost" | "127.0.0.1" | "[::1]" || url.host.ends_with(".localhost"))
+    if !web.WindowOrWorkerGlobalScope_is_secure_context(rt) || !(url.host is "localhost" | "127.0.0.1" | "[::1]" || url.host.ends_with(".localhost"))
         || rt.host.view.opaque_origin || rt.host.view.parent != web.NO_SLOT { fail auth_error(mut rt,"SecurityError") }
     let win = rt.host.window_of(rt.host.at)
     if id == 2 && rt.host.tools.local_identity {

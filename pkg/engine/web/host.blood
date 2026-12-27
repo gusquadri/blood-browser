@@ -32,6 +32,8 @@ pub struct PageOptions {
     /// How deep natives and the scripts they call may nest, as in `list.forEach(walk)`: see `js.Runtime.native_limit`.
     pub native_depth: u32 = 92
     pub standalone: bool = false
+    /// The window covers the screen, with no bars of its own.
+    pub fullscreen: bool = false
     pub pointing: PointingDevice = .Mouse
     /// Optional replay seed for Math.random only. WebCrypto still needs fresh entropy.
     pub random_seed: str = ""
@@ -545,7 +547,7 @@ priv fn empty_tree(size: base.Size) -> layout.Tree {
 
 pub fn media_of(o: PageOptions, size: base.Size) -> css.Media {
     let screen = if o.phone && o.screen.w <= 0.0 { base.Size { w: o.width, h: o.height } } else { o.screen }
-    css.Media { device_width: screen.w, device_height: screen.h, standalone:o.standalone, scripting: o.scripts, width: size.w, height: size.h, resolution: o.scale, hover: o.pointing is .Mouse, pointer_none: o.pointing is .None, dark: o.dark, reduced_motion: o.reduced_motion, contrast: o.more_contrast, forced_colors: o.forced_colors, reduced_transparency: o.less_transparency, reduced_data: o.less_data, gamut: o.gamut, print: o.print }
+    css.Media { device_width: screen.w, device_height: screen.h, standalone: o.standalone, fullscreen: o.fullscreen, scripting: o.scripts, width: size.w, height: size.h, resolution: o.scale, hover: o.pointing is .Mouse, pointer_none: o.pointing is .None, dark: o.dark, reduced_motion: o.reduced_motion, contrast: o.more_contrast, forced_colors: o.forced_colors, reduced_transparency: o.less_transparency, reduced_data: o.less_data, gamut: o.gamut, print: o.print }
 }
 
 /// Make document `ix` the current one. Cheap: two structs trade places.

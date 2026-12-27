@@ -108,6 +108,8 @@ pub struct Cdp {
     override_size: bool = false
     override_screen: bool = false
     actual_screen: Option<base.Size> = .None
+    /// Device pixels per CSS pixel on that screen.
+    window_scale: f32 = 1.0
     transparent: bool = false
     /// The request a form or link makes, while `navigate` starts it.
     form: Option<net.Request> = .None

@@ -20,7 +20,7 @@ priv struct ModelRegistration {
 }
 
 pub fn Document_model_context(mut rt:js.Runtime,this:base.NodeId) -> js.Value {
-    if this != dom.PAGE || !rt.host.platform.model_context || !WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc) { return js.UNDEFINED }
+    if this != dom.PAGE || !rt.host.platform.model_context || !WindowOrWorkerGlobalScope_is_secure_context(rt) { return js.UNDEFINED }
     win_object(mut rt,CLS_MODEL_CONTEXT)
 }
 
@@ -34,7 +34,7 @@ priv fn model_schema(mut rt:js.Runtime,tool:js.Value,key:str) -> str fails { js.
 }
 
 pub fn ModelContext_register_tool(mut rt:js.Runtime,tool:js.Value,options:ModelToolOptions) fails { js.Throw } {
-    if !rt.host.platform.model_context || rt.realm != 0 || !WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc) { fail win_error(mut rt,"NotAllowedError","Tool registration disabled") }
+    if !rt.host.platform.model_context || rt.realm != 0 || !WindowOrWorkerGlobalScope_is_secure_context(rt) { fail win_error(mut rt,"NotAllowedError","Tool registration disabled") }
     let fn_value = rt.get_str(tool,"execute")?
     if !rt.is_callable(fn_value) { fail rt.type_error("Expected a callable execute member") }
     let key = rt.get_str(tool,"name")?
@@ -119,7 +119,7 @@ priv fn model_form_input(d:dom.Document,form:base.NodeId) -> str {
 
 pub fn Host.model_tools(h:Host) -> Vec<ModelTool> {
     let out:Vec<ModelTool> = []
-    if !h.platform.model_context || !WindowOrWorkerGlobalScope_is_secure_context(h.doc) { return out }
+    if !h.platform.model_context || !secure_context(h) { return out }
     for x in h.platform.realm.model_tools { out.push(x.info.clone()) }
     let d:view dom.Document = h.doc
     let attr = d.atoms.find("toolname") ?? return out

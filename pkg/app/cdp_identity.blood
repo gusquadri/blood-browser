@@ -53,9 +53,13 @@ priv fn assume_identity(mut c: Cdp, mut p: web.Page) {
     let screen = base.Size { w: d.screen.width.to_f32(), h: d.screen.height.to_f32() }
     p.host.tools.desktop = .Some(screen)
     c.actual_screen = .Some(screen)
+    c.window_scale = d.screen.scale.to_f32()
     outer_window(c, mut p)
     send_headers(c, p)
 }
+
+/// The height of the bars above the page. A window that covers the screen has none.
+priv fn window_bar(c: Cdp, p: web.Page) -> u32 { if p.host.o.fullscreen && !c.override_size { 0 } else { c.config.identity.window.bar } }
 
 /// The window around the viewport of an identity, whoever set that viewport.
 priv fn outer_window(c: Cdp, mut p: web.Page) {
@@ -63,7 +67,7 @@ priv fn outer_window(c: Cdp, mut p: web.Page) {
     if !d.on { return }
     let w = if c.override_size { p.host.o.width } else { c.config.width.to_f32() }
     let h = if c.override_size { p.host.o.height } else { c.config.height.to_f32() }
-    p.host.tools.outer_size = .Some(base.Size { w, h: h + d.window.bar.to_f32() })
+    p.host.tools.outer_size = .Some(base.Size { w, h: h + window_bar(c, p).to_f32() })
 }
 
 /// The client hints of a page whose user agent a client has set to `agent`, "" for the one it had.

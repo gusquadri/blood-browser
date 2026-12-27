@@ -300,7 +300,6 @@ pub fn Window_style_media(mut rt: js.Runtime) -> js.Value { win_object(mut rt, C
 pub fn StyleMedia_type(rt: js.Runtime) -> str { if rt.host.o.print { "print" } else { "screen" } }
 pub fn StyleMedia_match_medium(mut rt: js.Runtime, query: str) -> bool { let text = css.media_text(query); query_matches(rt.host, text) }
 pub fn Window_offscreen_buffering() -> js.Value { js.TRUE }
-pub fn Screen_is_extended() -> bool { false }
 pub fn Performance_memory(mut rt: js.Runtime) -> js.Value { win_object(mut rt, CLS_MEMORY_INFO) }
 /// Rounded, so that it can't tell what another page did.
 pub fn MemoryInfo_used_js_heap_size(rt: js.Runtime) -> u64 { (rt.live_bytes / 100_000 + 1) * 100_000 }

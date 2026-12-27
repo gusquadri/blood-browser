@@ -206,6 +206,7 @@ test "repeated imports use separate scope anchors and limits" {
 test "standalone display mode distinguishes app windows from browser tabs" {
     assert media_matches(Media {standalone:true},"(display-mode:standalone)")
     assert !media_matches(Media {standalone:true},"(display-mode:browser)")
+    assert media_matches(Media {fullscreen:true,standalone:true},"(display-mode:fullscreen)") && !media_matches(Media {fullscreen:true},"(display-mode:browser)")
     assert media_matches(Media {},"(display-mode:browser)")
 }
 

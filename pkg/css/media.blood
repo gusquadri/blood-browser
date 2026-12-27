@@ -11,6 +11,7 @@ pub struct Media {
     /// Device pixels per CSS pixel.
     pub resolution: f32 = 1.0
     pub standalone: bool = false
+    pub fullscreen: bool = false
     pub dark: bool = false
     pub scripting: bool = true
     pub reduced_motion: bool = false
@@ -152,7 +153,7 @@ priv fn discrete(name:str, m:Media) -> Option<(str,str)> {
         "color-gamut" | "video-color-gamut" => .Some(("srgb p3 rec2020",if m.gamut == 2 { "rec2020" } else if m.gamut == 1 { "p3" } else { "srgb" }))
         "forced-colors" => .Some(("active none",if m.forced_colors { "active" } else { "none" }))
         "inverted-colors" => .Some(("none inverted","none"))
-        "display-mode" => .Some(("fullscreen standalone minimal-ui browser picture-in-picture application window-controls-overlay",if m.standalone { "standalone" } else { "browser" }))
+        "display-mode" => .Some(("fullscreen standalone minimal-ui browser picture-in-picture application window-controls-overlay",if m.fullscreen { "fullscreen" } else if m.standalone { "standalone" } else { "browser" }))
         "scripting" => .Some(("enabled initial-only none",if m.scripting { "enabled" } else { "none" }))
         "dynamic-range" | "video-dynamic-range" => .Some(("standard high","standard"))
         "update" => .Some(("none slow fast",if m.print { "none" } else { "fast" }))

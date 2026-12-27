@@ -91,7 +91,22 @@ pub fn user_focusable(mut h: Host, n: base.NodeId) -> bool { input_focusable(mut
 
 pub fn user_focus(mut rt: js.Runtime, n: base.NodeId) { HTMLOrSVGOrMathMLElement_focus(mut rt, n, FocusOptions {}) }
 
-pub fn user_resized(mut rt: js.Runtime) { let _ = fire_event(mut rt, WINDOW, "resize", false, false, false) }
+pub fn user_resized(mut rt: js.Runtime) {
+    let doc = rt.host.at
+    let size = rt.host.view.size
+    // The next frame has nothing more to say of this size.
+    if rt.host.cssom.frames.remove(doc) is .Some(f) { rt.host.cssom.frames.insert(doc, FrameWork { size, media: f.media, fresh: true }) }
+    let _ = fire_event(mut rt, WINDOW, "resize", false, false, false)
+}
+/// The window went out of sight or came back. The focus moves first: what has it hears of that as the window does.
+pub fn user_shown(mut rt: js.Runtime, shown: bool) {
+    let n = input_focused(rt.host)
+    if !shown && n.is_some() { focus_event(mut rt, n, "blur", false, base.NO_NODE) }
+    let _ = fire_event(mut rt, WINDOW, if shown { "focus" } else { "blur" }, false, false, false)
+    if shown && n.is_some() { focus_event(mut rt, n, "focus", false, base.NO_NODE) }
+    let target = node_target(rt.host.doc, rt.host.doc.root)
+    let _ = fire_event(mut rt, target, "visibilitychange", true, false, false)
+}
 
 priv fn hold(mut rt: js.Runtime, p: Pointer) {
     rt.host.events.input.pen = p.pen

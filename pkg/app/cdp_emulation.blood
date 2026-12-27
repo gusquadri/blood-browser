@@ -29,7 +29,7 @@ priv fn emulation_command(mut c: Cdp, mut p: web.Page, session: u32, method: str
                 if p.open_heap(p.top) is .Some(h) { web.user_turned(mut p.runtimes[h.ix]); p.close_heap(h) }
             }
             c.override_size = true
-            resize(mut c, mut p, if w == 0.0 { c.config.width.to_f32() } else { w.to_f32() }, if h == 0.0 { c.config.height.to_f32() } else { h.to_f32() }, if k <= 0.0 { c.config.identity.screen.scale.to_f32() } else { k.to_f32() })
+            resize(mut c, mut p, if w == 0.0 { c.config.width.to_f32() } else { w.to_f32() }, if h == 0.0 { c.config.height.to_f32() } else { h.to_f32() }, if k <= 0.0 { c.window_scale } else { k.to_f32() })
             outer_window(c, mut p)
         }
         "Emulation.clearDeviceMetricsOverride" => {
@@ -39,7 +39,7 @@ priv fn emulation_command(mut c: Cdp, mut p: web.Page, session: u32, method: str
             if p.host.tools.mobile { p.host.tools.mobile = false; p.host.view.phone = .None; p.host.o.width = 0.0 }
             p.host.tools.orientation = ""
             p.host.tools.orientation_angle = 0
-            resize(mut c, mut p, c.config.width.to_f32(), c.config.height.to_f32(), c.config.identity.screen.scale.to_f32())
+            resize(mut c, mut p, c.config.width.to_f32(), c.config.height.to_f32(), c.window_scale)
             outer_window(c, mut p)
         }
         "Emulation.setEmulatedMedia" => {
