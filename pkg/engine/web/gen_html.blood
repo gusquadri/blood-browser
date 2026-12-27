@@ -2919,7 +2919,7 @@ priv fn call_html_block_7(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> 
             // Window.isSecureContext
             1821 => {
                 web.bind.check_global(mut rt, a)?
-                rt.ret = web.bind.boolean(web.WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc))
+                rt.ret = web.bind.boolean(web.WindowOrWorkerGlobalScope_is_secure_context(rt))
             }
             // Window.crossOriginIsolated
             1823 => {
@@ -3768,7 +3768,7 @@ priv fn call_html_block_8(mut rt: js.Runtime, id: u32, base: u32, argc: u32) -> 
             // WorkerGlobalScope.isSecureContext
             2145 => {
                 web.bind.check_global(mut rt, a)?
-                rt.ret = web.bind.boolean(web.WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc))
+                rt.ret = web.bind.boolean(web.WindowOrWorkerGlobalScope_is_secure_context(rt))
             }
             // WorkerGlobalScope.crossOriginIsolated
             2147 => {

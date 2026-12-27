@@ -18,7 +18,7 @@ pub fn install_bindings(mut rt: js.Runtime, worker: bool) {
     let mask = if worker { IN_WORKER } else { IN_WINDOW }
     let g = rt.global()
     let m = rt.host.bindings.modules[0]
-    let insecure = rt.host.doc.url.starts_with("http:") && !WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc)
+    let insecure = hides_secure(rt.host)
     let chrome = rt.host.o.identity.on
     for i in 1..IFACES.len() {
         let flags = IFACES[i].flags
@@ -228,7 +228,7 @@ pub fn members(mut rt: js.Runtime, cls: u16, p: js.Value, c: js.Value, own: bool
         if foreign { continue }
         if d.flags & 128 != 0 {
             if insecure.is_none() {
-                insecure = .Some(rt.host.doc.url.starts_with("http:") && !web.WindowOrWorkerGlobalScope_is_secure_context(rt.host.doc))
+                insecure = .Some(web.hides_secure(rt.host))
             }
             if insecure == .Some(true) { continue }
         }

@@ -101,9 +101,46 @@ pub fn WindowOrWorkerGlobalScope_origin(rt: js.Runtime) -> str {
     if i < rt.host.platform.workers.len() { return rt.host.platform.workers[i].origin.clone() }
     frame_origin(rt.host, rt.host.at)
 }
-pub fn WindowOrWorkerGlobalScope_is_secure_context(d: dom.Document) -> bool {
-    let u = std.url.parse(d.url) catch { std.Malformed {} => return false }
+pub fn WindowOrWorkerGlobalScope_is_secure_context(rt: js.Runtime) -> bool { secure_context(rt.host) }
+/// Whether what is current came over a connection that nobody could change, and all that it is in did too:
+/// https://w3c.github.io/webappsec-secure-contexts/.
+pub fn secure_context(h: Host) -> bool {
+    let i = h.platform.realm.worker_ix
+    if i < h.platform.workers.len() {
+        let w:view WorkerInfo = h.platform.workers[i]
+        return secure_url(w.policy_origin) || secure_url(w.origin) || w.owner < h.documents() && secure_document(h, w.owner)
+    }
+    let at = h.at
+    for _i in 0..MAX_FRAME_DEPTH + 20 {
+        if !secure_document(h, at) { return false }
+        let up = frame_view(h, at).parent
+        if up == NO_SLOT { return true }
+        at = up
+    }
+    false
+}
+priv fn secure_url(text: str) -> bool {
+    let u = std.url.parse(if text.starts_with("blob:") { text["blob:".len()..] } else { text }) catch { std.Malformed {} => return false }
     u.scheme == "https" || u.scheme == "file" || (u.scheme == "http" && (u.host == "localhost" || u.host == "127.0.0.1" || u.host == "[::1]" || u.host.ends_with(".localhost")))
+}
+/// One whose address has its content in it, or has none, is as secure as the document that made it,
+/// even if a sandbox gave it an origin of its own.
+priv fn secure_document(h: Host, doc: u32) -> bool {
+    let at = doc
+    for _i in 0..MAX_FRAME_DEPTH + 20 {
+        let url: view str = frame_tree(h, at).url
+        if !(url.is_empty() || url.starts_with("about:") || url.starts_with("data:")) { return secure_url(url) }
+        let v = frame_view(h, at)
+        let up = if v.creator != NO_SLOT { v.creator } else { v.parent }
+        if up == NO_SLOT { return false }
+        at = up
+    }
+    false
+}
+/// Whether to leave out the names that only secure contexts have. Without an identity a page that a client
+/// writes into an empty document, or one from `data:`, has them all the same.
+pub fn hides_secure(h: Host) -> bool {
+    if h.o.identity.on { !h.doc.url.is_empty() && !secure_context(h) } else { h.doc.url.starts_with("http:") && !secure_context(h) }
 }
 pub fn WindowOrWorkerGlobalScope_cross_origin_isolated() -> bool { false }
 pub fn WindowOrWorkerGlobalScope_queue_microtask(mut rt: js.Runtime, callback: js.Value) fails { js.Throw } {

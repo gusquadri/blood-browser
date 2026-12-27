@@ -12,7 +12,10 @@ priv struct StorageArea { origin: str, session: bool, data: StorageData, file: s
 
 priv fn storage_area(mut rt: js.Runtime, session: bool) -> Handle fails { js.Throw } {
     let origin = WindowOrWorkerGlobalScope_origin(rt)
-    if origin == "null" { fail win_error(mut rt, "SecurityError", "Storage unavailable on opaque origin") }
+    if origin == "null" {
+        let why = no_origin(rt.host, "The document is sandboxed", "Storage is disabled")
+        fail win_error(mut rt, "SecurityError", why)
+    }
     let index = rt.host.platform.areas.len().to_u32()
     for i in 0u32..index {
         let area: view StorageArea = rt.host.platform.areas[i]
@@ -29,6 +32,12 @@ priv fn storage_area(mut rt: js.Runtime, session: bool) -> Handle fails { js.Thr
     let _ = rt.root(v)
     rt.host.platform.realm.stores.insert(index, slot)
     slot
+}
+/// Why there is no storage for one with an opaque origin, as Chrome has it.
+priv fn no_origin(h: Host, sandboxed: str, data: str) -> str {
+    if h.doc.url.starts_with("data:") { return "$data inside 'data:' URLs." }
+    if h.view.opaque_origin { return "$sandboxed and lacks the 'allow-same-origin' flag." }
+    "Access is denied for this document."
 }
 pub fn Window_local_storage(mut rt: js.Runtime) -> Handle fails { js.Throw } { storage_area(mut rt, false)? }
 pub fn Window_session_storage(mut rt: js.Runtime) -> Handle fails { js.Throw } { storage_area(mut rt, true)? }

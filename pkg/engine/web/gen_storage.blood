@@ -592,7 +592,7 @@ priv fn storage_8(mut rt: js.Runtime, a: js.Args) fails { js.Throw } {
 priv fn storage_10(mut rt: js.Runtime, a: js.Args) fails { js.Throw } {
     web.bind.check_global(mut rt, a)?
     if web.bind.cached(mut rt, a, web.MOD_STORAGE | 10) { return }
-    rt.ret = web.WindowOrWorkerGlobalScope_caches(mut rt)
+    rt.ret = web.WindowOrWorkerGlobalScope_caches(mut rt)?
     web.bind.cache(mut rt, a, web.MOD_STORAGE | 10)
 }
 
@@ -1495,7 +1495,7 @@ priv fn storage_214(mut rt: js.Runtime, a: js.Args) fails { js.Throw } {
 priv fn storage_216(mut rt: js.Runtime, a: js.Args) fails { js.Throw } {
     web.bind.check_global(mut rt, a)?
     if web.bind.cached(mut rt, a, web.MOD_STORAGE | 216) { return }
-    rt.ret = web.WindowOrWorkerGlobalScope_caches(mut rt)
+    rt.ret = web.WindowOrWorkerGlobalScope_caches(mut rt)?
     web.bind.cache(mut rt, a, web.MOD_STORAGE | 216)
 }
 

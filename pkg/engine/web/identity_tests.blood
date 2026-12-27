@@ -188,3 +188,40 @@ test "devices that aren't there answer as Chrome does" {
     p.wait(.Delay(25), 1000)?
     assert p.evaluate("out.join()")? == "\"null,0,SecurityError,false,false,q,TypeError\""
 }
+
+test "frames and workers are as secure as what made them" {
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false, identity: { let d = test_identity(); let _ = d.complete(); d } })
+    defer p.close()
+    let _ = p.set_content("""
+        <body><script>
+        var seen = {}, blank = document.body.appendChild(document.createElement('iframe')).contentWindow;
+        seen.blank = [blank.isSecureContext, typeof blank.navigator.userAgentData, typeof blank.crypto.subtle, typeof blank.caches].join();
+        const ask = "(() => { let why = ''; try { why = typeof self.caches } catch (e) { why = e.name + e.message.split(':')[1] } return [isSecureContext, typeof navigator.userAgentData, why].join() })()";
+        const tell = '<script>parent.postMessage([name, ' + ask + '], "*")</' + 'script>';
+        const frame = (name, set) => { const f = document.createElement('iframe'); f.name = name; set(f); document.body.append(f) };
+        addEventListener('message', e => seen[e.data[0]] = e.data[1]);
+        frame('srcdoc', f => f.srcdoc = tell);
+        frame('boxed', f => { f.sandbox = 'allow-scripts'; f.srcdoc = tell });
+        frame('data', f => f.src = 'data:text/html,' + encodeURIComponent(tell));
+        const w = new Worker(URL.createObjectURL(new Blob(['postMessage(' + ask + ')'])));
+        w.onmessage = e => seen.worker = e.data;
+        </script>
+        """, SECURE_PAGE)
+    p.wait(.Load, 2000)?
+    assert worker_wait(mut p, "Object.keys(seen).length === 5")
+    assert p.evaluate("seen.blank")? == "\"true,object,object,object\""
+    assert p.evaluate("seen.srcdoc")? == "\"true,object,object\""
+    assert p.evaluate("seen.boxed")? == "\"true,object,SecurityError Cache storage is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag.\""
+    assert p.evaluate("seen.data")? == "\"true,object,SecurityError Cache storage is disabled inside 'data\""
+    assert p.evaluate("seen.worker")? == "\"true,object,object\""
+}
+
+test "a page without an origin of its own has no names that only secure ones have" {
+    for (url, want) in [("about:blank", "\"false,undefined,undefined\""), ("data:text/html,x", "\"false,undefined,undefined\""), ("http://plain.test/", "\"false,undefined,undefined\""), ("http://localhost:81/", "\"true,object,object\"")] {
+        let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false, identity: { let d = test_identity(); let _ = d.complete(); d } })
+        defer p.close()
+        let _ = p.set_content("<body>x", url)
+        p.wait(.Load, 2000)?
+        assert p.evaluate("[isSecureContext, typeof navigator.userAgentData, typeof crypto.subtle].join()")? == want
+    }
+}
