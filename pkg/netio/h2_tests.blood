@@ -10,7 +10,7 @@ priv fn joined(n: u64) -> Pair {
     h2_frame(mut settings, 4, 0, 0, [])
     let at: u64 = 0
     let _ = try h.receive(settings, mut at, mut out)
-    for _i in 0..n { let _ = h.request([http.H2Field.new(":method", "GET")], true, mut out) }
+    for _i in 0..n { let _ = h.request([http.H2Field.new(":method", "GET")], 0, true, mut out) }
     out.clear()
     Pair { h: move h, out: move out }
 }
@@ -135,7 +135,7 @@ test "frames without content and resets are counted" {
 
 test "windows: bodies wait for room, and the server gets room back" {
     let p = joined(0)
-    let id = p.h.request([http.H2Field.new(":method", "POST")], false, mut p.out)
+    let id = p.h.request([http.H2Field.new(":method", "POST")], 1, false, mut p.out)
     assert id == .Some(1)
     p.out.clear()
     let body: Vec<u8> = []
@@ -166,9 +166,40 @@ test "a server says how many streams it takes, and when to go" {
     let b = std.bytes.Bytes.new()
     h2_frame(mut b, 4, 0, 0, [0, 3, 0, 0, 0, 1])
     assert told(mut p, b) == ""
-    assert p.h.request([http.H2Field.new(":method", "GET")], true, mut p.out) is .None
+    assert p.h.request([http.H2Field.new(":method", "GET")], 0, true, mut p.out) is .None
     b.clear()
     h2_frame(mut b, 7, 0, 0, [0, 0, 0, 0, 0, 0, 0, 0])
     assert told(mut p, b) == "goaway 0;"
     assert p.h.draining()
+}
+
+/// As Chrome 160 sent them for a page: which stream each one waits for, and its weight.
+test "requests stand in one line, by urgency" {
+    let p = joined(0)
+    let wanted: [(u8, u8, u8); 6] = [(1, 0, 219), (2, 1, 182), (3, 3, 146), (3, 5, 146), (1, 1, 219), (4, 7, 109)]
+    for w in wanted {
+        p.out.clear()
+        let .Some(id) = p.h.request([http.H2Field.new(":method", "GET")], w.0, true, mut p.out) else { assert false; return }
+        assert p.out.view_range(3, 14) == [1, 0x25, 0, 0, 0, id.to_u8(), 0x80, 0, 0, w.1, w.2]
+    }
+    // Those that are done stand in nobody's way.
+    let b = std.bytes.Bytes.new()
+    h2_frame(mut b, 1, 5, 9, block([(":status", "200")]))
+    assert told(mut p, b) == "9: 200 end;"
+    p.out.clear()
+    let _ = p.h.request([http.H2Field.new(":method", "GET")], 0, true, mut p.out)
+    let _ = p.h.request([http.H2Field.new(":method", "GET")], 1, false, mut p.out)
+    assert p.out.len() == 30 && p.out.view_range(9, 14) == [0x80, 0, 0, 0, 255] && p.out.view_range(18, 29) == [1, 0x24, 0, 0, 0, 15, 0x80, 0, 0, 1, 219]
+}
+
+test "a header block larger than a frame goes on in others" {
+    let p = joined(0)
+    let long: Vec<u8> = []
+    for _i in 0..40_000 { long.push(1) }
+    let _ = p.h.request([http.H2Field.new("x", long)], 0, true, mut p.out)
+    // Bytes whose codes are long are sent as they are: three of them say how many, two are the name.
+    let size: u64 = 5 + 1 + 2 + 4 + 40_000
+    assert p.out.len() == size + 3 * 9
+    assert p.out.view_range(0, 5) == [0, 0x40, 0, 1, 0x21] && p.out.view_range(16_393, 16_398) == [0, 0x40, 0, 9, 0]
+    assert p.out.view_range(2 * 16_393 + 3, 2 * 16_393 + 5) == [9, 4]
 }

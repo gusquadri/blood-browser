@@ -95,3 +95,75 @@ test "agrees with the standard decoder on seeded blocks" (seed: u64) {
         }
     }
 }
+
+priv fn written(mut w: H2Writer, fields: Vec<(str, str)>) -> str {
+    let list: Vec<http.H2Field> = []
+    for f in fields { list.push(http.H2Field.new(f.0, f.1)) }
+    let b = std.bytes.Bytes.new()
+    w.encode_block(list, mut b)
+    std.enc.hex_str(b)
+}
+
+test "HPACK requests of RFC 7541 C.4" {
+    let w = H2Writer {}
+    assert written(mut w, [(":method", "GET"), (":scheme", "http"), (":path", "/"), (":authority", "www.example.com")])
+        == "828684418cf1e3c2e5f23a6ba0ab90f4ff"
+    assert written(mut w, [(":method", "GET"), (":scheme", "http"), (":path", "/"), (":authority", "www.example.com"), ("cache-control", "no-cache")])
+        == "828684be5886a8eb10649cbf"
+    assert written(mut w, [(":method", "GET"), (":scheme", "https"), (":path", "/index.html"), (":authority", "www.example.com"), ("custom-key", "custom-value")])
+        == "828785bf408825a849e95ba97d7f8925a849e95bb8e8b4bf"
+}
+
+test "paths stay out of the table, and each cookie is in it on its own" {
+    let w = H2Writer {}
+    let _ = written(mut w, [(":path", "/a"), ("cookie", "a=1; b=2;c=3")])
+    assert w.table.rows.len() == 3
+    // 64 is the oldest: `a=1`.
+    assert written(mut w, [("cookie", "a=1; b=4; c=3")]).starts_with("c0") && w.table.rows.len() == 4
+    assert written(mut w, [("cookie", "a=1; b=4; c=3")]) == "c1bebf"
+}
+
+test "the server's table size is announced, the smallest one first" {
+    let w = H2Writer {}
+    w.resize(4096)
+    assert written(mut w, [(":method", "GET")]) == "82"
+    let _ = written(mut w, [("a", "b")])
+    w.resize(0)
+    w.resize(4096)
+    assert w.table.rows.is_empty()
+    assert written(mut w, [(":method", "GET")]) == "203fe11f82"
+    w.resize(1_000_000)
+    assert written(mut w, [(":method", "GET")]) == "3fe1ff0382"
+}
+
+/// The decoder and the encoder keep the same table whatever is sent.
+test "blocks are read as they were written" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let w = H2Writer {}
+    let t = H2Table {}
+    let names = [":method", ":path", ":authority", "accept", "cookie", "x", "user-agent", ":status"]
+    for _block in 0..60 {
+        for _i in 0..rng.below(3) {
+            let size = rng.below(3) * rng.below(3000)
+            w.resize(size)
+        }
+        let list: Vec<http.H2Field> = []
+        for _f in 0..rng.below(12) {
+            let value: Vec<u8> = []
+            // Few different ones, so that the table is of use, and any byte.
+            let kind = rng.below(6)
+            let n = rng.below(5) * rng.below(5) * rng.below(20)
+            for i in 0..n { value.push(if kind == 0 { rng.next().to_u8() } else { 'a' + ((kind * i) % 26).to_u8() }) }
+            let name = names[rng.below(names.len())].clone()
+            if name == "cookie" { value.retain({ c => c != ';' }) }
+            list.push(http.H2Field.new(name, value))
+        }
+        let b = std.bytes.Bytes.new()
+        w.encode_block(list, mut b)
+        let read = try t.decode_block(b, 100, 1_000_000)
+        let .Ok(got) = read else { assert false; return }
+        assert got.len() == list.len()
+        for i in 0..got.len() { assert got[i].name == list[i].name && got[i].value == list[i].value }
+        assert t.used == w.table.used && t.room == w.table.room && t.rows.len() - t.first == w.table.rows.len() - w.table.first
+    }
+}

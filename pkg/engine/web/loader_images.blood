@@ -246,9 +246,9 @@ priv fn show_image(mut h: Host, n: base.NodeId, url: str, density: f32, again: b
         let priority = fetch_priority(h.doc, n, .Auto)
         let shared = !h.doc.has_attr(n, base.atom.CROSSORIGIN) || u.starts_with("data:") || u.starts_with("blob:")
         let rule = referrer_rule(h.doc, n)
-        let ix = if shared { want_picture(mut h, u, priority, .NoCors, .Include, "", "", rule) } else {
+        let ix = if shared { want_picture(mut h, u, priority, .NoCors, .Include, "", "", rule, n) } else {
             let cookies = std.text.eq_ignore_ascii_case(attr_or_empty(h.doc, n, base.atom.CROSSORIGIN), "use-credentials")
-            readable_picture(mut h, u, priority, if cookies { .Include } else { .SameOrigin }, rule)
+            readable_picture(mut h, u, priority, if cookies { .Include } else { .SameOrigin }, rule, n)
         }
         let old = h.view.images.lookup(n.ix)
         let same = old is .Some(o) && o.ix == ix
@@ -276,13 +276,13 @@ pub fn Host.want_image(mut h: Host, url: str) -> u32 {
 }
 
 /// An image with `crossorigin`: refused unless its server lets this page's origin read it.
-priv fn readable_picture(mut h: Host, url: str, priority: net.Priority, credentials: net.Credentials, rule: str = "") -> u32 {
+priv fn readable_picture(mut h: Host, url: str, priority: net.Priority, credentials: net.Credentials, rule: str = "", n: base.NodeId = base.NO_NODE) -> u32 {
     let reader = frame_origin(h, h.at)
     let who = if credentials is .Include { "with" } else { "without" }
-    want_picture(mut h, url, priority, .Cors, credentials, reader, "$url $who $reader", rule)
+    want_picture(mut h, url, priority, .Cors, credentials, reader, "$url $who $reader", rule, n)
 }
 
-priv fn want_picture(mut h: Host, url: str, priority: net.Priority, mode: net.Mode = .NoCors, credentials: net.Credentials = .Include, reader: str = "", key: str = "", rule: str = "") -> u32 {
+priv fn want_picture(mut h: Host, url: str, priority: net.Priority, mode: net.Mode = .NoCors, credentials: net.Credentials = .Include, reader: str = "", key: str = "", rule: str = "", n: base.NodeId = base.NO_NODE) -> u32 {
     let name = if key.is_empty() { url } else { key }
     if h.image_ix.get_view(name) is .Some(known) {
         let ix = known.to_owned()
@@ -300,7 +300,13 @@ priv fn want_picture(mut h: Host, url: str, priority: net.Priority, mode: net.Mo
     h.image_ix.insert(base.own(name), ix)
     h.view.pending += 1
     let referrer = h.doc.url.clone()
-    let _ = h.request(net.Request { url: base.own(url), dest: .Image, priority, mode, credentials, referrer: move referrer, referer_policy: base.own(rule) }, .Image(ix))
+    let req = net.Request { url: base.own(url), dest: .Image, priority, mode, credentials, referrer: move referrer, referer_policy: base.own(rule) }
+    // One that was foreseen has been counted, and goes out no more.
+    if !foreseen(h.view.spec, req) {
+        let first = met_in_document(h, n) && is_first_picture(h.doc, n)
+        req.urgency = picture_urgency(mut h, priority, first)
+    }
+    let _ = h.request(move req, .Image(ix))
     ix
 }
 

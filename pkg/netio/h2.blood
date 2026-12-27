@@ -1,5 +1,4 @@
-/// A client's half of HTTP/2 (RFC 9113), without any I/O. Header blocks are written by Blood's own
-/// `http.hpack_encode_stateless` and read in `hpack.blood`. Blood's connection is written for servers and refuses
+/// A client's half of HTTP/2 (RFC 9113), without any I/O. `hpack.blood` holds the header blocks. Blood's connection is written for servers and refuses
 /// answers that the web is full of, so this one asks no more of a server than Chrome does: a 204 with a length, a
 /// `connection` field, a length that isn't true or an unknown pseudo field are all fine, and RST_STREAM without an
 /// error in the middle of a body ends it. `tests/net/oddities.py` holds the cases with Chrome's answers.
@@ -24,6 +23,9 @@ priv const H2_RESETS: u64 = 10_000
 priv const H2_MOST: i64 = 0x7fff_ffff
 priv const H2_LAST_ID: u32 = 0x7fff_fffd
 priv const H2_FIRST_WINDOW: u32 = 65_535
+/// Chrome's weights for urgencies from 0 to 4, less one as they are sent. RFC 9113 has given them up,
+/// and servers that still order their answers by them are many.
+priv const H2_WEIGHTS: [u8; 5] = [255, 219, 182, 146, 109]
 
 /// What came of a server's frames.
 pub enum H2Event {
@@ -45,6 +47,7 @@ pub struct H2Fault { pub code: u32, pub why: str }
 
 priv struct H2Stream {
     id: u32
+    urgency: u8
     /// What the server may still send, and what we may.
     credit: u32
     window: i64
@@ -69,8 +72,7 @@ pub struct H2 {
     priv next: u32 = 1
     priv settled: bool = false
     priv draining: bool = false
-    /// The next header block starts by saying that our encoder keeps no table.
-    priv table_reset: bool = true
+    priv encoder: H2Writer = H2Writer {}
     priv streams: Vec<H2Stream> = []
     /// Part of a frame.
     priv held: std.bytes.Bytes
@@ -136,24 +138,35 @@ priv fn H2.find(h: H2, id: u32) -> Option<u64> {
 priv fn H2.drop(mut h: H2, i: u64) { let _ = try h.streams.remove(i) }
 
 /// Open a stream with its request. `None` when the server allows no more at once.
-pub fn H2.request(mut h: H2, fields: Vec<http.H2Field>, end: bool, mut out: std.bytes.Bytes) -> Option<u32> {
+pub fn H2.request(mut h: H2, fields: Vec<http.H2Field>, urgency: u8, end: bool, mut out: std.bytes.Bytes) -> Option<u32> {
     if h.draining() || h.streams.len() >= h.peer_streams { return .None }
     let id = h.next
     h.next += 2
     let b = std.bytes.Bytes.new()
-    if h.table_reset { b.push_byte(0x20); h.table_reset = false }
-    http.hpack_encode_stateless(fields, mut b)
+    let level = std.num.min(urgency, 4)
+    // Alone behind the last stream that is at least as urgent, which makes one line of them all.
+    h2_put_u32(mut b, 0x8000_0000 | h.before(level))
+    b.push_byte(H2_WEIGHTS[level.to_u64()])
+    h.encoder.encode_block(fields, mut b)
     let at: u64 = 0
     while true {
         let n = std.num.min(H2_FRAME, b.len() - at)
         let last = at + n == b.len()
-        let flags: u8 = (if last { 4 } else { 0 }) | (if end && at == 0 { 1 } else { 0 })
+        let flags: u8 = (if last { 4 } else { 0 }) | (if at == 0 { 0x20 } else { 0 }) | (if end && at == 0 { 1 } else { 0 })
         h2_frame(mut out, if at == 0 { 1 } else { 9 }, flags, id, b.view_range(at, at + n))
         at += n
         if last { break }
     }
-    h.streams.push(H2Stream { id, credit: h.stream_window, window: h.peer_window, queue: std.bytes.Bytes.new(), closing: end, sent_end: end })
+    h.streams.push(H2Stream { id, urgency: level, credit: h.stream_window, window: h.peer_window, queue: std.bytes.Bytes.new(), closing: end, sent_end: end })
     .Some(id)
+}
+
+/// The newest of the least urgent streams that are no less urgent than `level`.
+priv fn H2.before(h: H2, level: u8) -> u32 {
+    let id: u32 = 0
+    let most: u8 = 0
+    for s in h.streams { if s.urgency <= level && s.urgency >= most { id = s.id; most = s.urgency } }
+    id
 }
 
 /// Send part of a body, or keep it until the server has room. `false` when the stream takes none.
@@ -362,7 +375,7 @@ priv fn H2.settings(mut h: H2, flags: u8, p: [u8], mut out: std.bytes.Bytes) fai
         let v = h2_u32(p, at + 2)
         at += 6
         match key {
-            1 => h.table_reset = true
+            1 => h.encoder.resize(v.to_u64())
             3 => h.peer_streams = v.to_u64()
             4 => {
                 if v.to_i64() > H2_MOST { fail h.fault(H2_FLOW, "the server's window is impossible", mut out) }

@@ -94,8 +94,10 @@ priv const API_WORKER: u32 = 0x574F524B
 priv fn fetch_worker(mut h: Host, ix: u32) {
     let w: view WorkerInfo = h.platform.workers[ix]
     let credentials: net.Credentials = if w.module { match w.credentials { .Omit => .Omit, .Include => .Include, _ => .SameOrigin } } else { .SameOrigin }
-    let req = net.Request { url:w.url.clone(), dest:.Worker, mode:.SameOrigin, credentials,
-        referrer:"${w.origin}/", timeout_ms:5000 }
+    let page: view str = frame_tree(h, w.owner).url
+    let referrer = if fetch_origin(page) == w.origin { base.own(page) } else { "${w.origin}/" }
+    let req = net.Request { url:w.url.clone(), dest:.Worker, mode:.SameOrigin, credentials, worker:if w.shared { .Shared } else { .No },
+        referrer:move referrer, referer_policy:frame_view(h, w.owner).referer_policy.clone(), timeout_ms:5000 }
     let id = h.fetch(move req,API_WORKER,ix)
     h.platform.workers[ix].fetch = .Some(id)
 }

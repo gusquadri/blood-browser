@@ -36,6 +36,11 @@ pub struct Header { pub name: str, pub value: str }
 @derive(Copy, Eq)
 pub enum Priority { High, Auto, Low }
 
+/// What a request has to do with a worker: nothing, or a running one asks for it, or it is the
+/// script that a shared or a service worker starts with.
+@derive(Copy, Eq)
+pub enum WorkerUse { No, Inside, Shared, Service }
+
 /// How the asking page and the target relate, worst over a redirect chain.
 @derive(Copy, Eq, Ord, Show)
 pub enum SiteRel { Same, SameSite, Cross }
@@ -73,6 +78,9 @@ pub struct Request {
     /// OPTIONS performed for the given parent, not an author request.
     pub probe: Option<ReqId> = .None
     pub priority: Priority = .Auto
+    /// What servers are told of it: 0 is most urgent, 4 least. `None` goes by `dest`.
+    pub urgency: Option<u8> = .None
+    pub worker: WorkerUse = .No
     pub url: str
     pub method: str = "GET"
     pub headers: Vec<Header> = []

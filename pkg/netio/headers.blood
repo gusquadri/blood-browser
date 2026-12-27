@@ -34,6 +34,10 @@ pub struct HeaderInput {
     pub h2: bool
     /// Validators and `Cache-Control` for a cached copy.
     pub extra: view Vec<net.Header>
+    /// Cookies count as another site's here and are sent all the same.
+    pub foreign: bool = false
+    /// The server answered with a JPEG XL picture, which Chrome shows and we can't.
+    pub no_jxl: bool = false
 }
 
 pub fn accept_for(d: net.Dest) -> str {
@@ -58,11 +62,38 @@ priv fn fetch_mode(m: net.Mode, d: net.Dest) -> str {
     match m { .Navigate => "navigate", .SameOrigin => "same-origin", .NoCors => "no-cors", .Cors => "cors" }
 }
 
-priv fn priority_for(d: net.Dest) -> str {
-    match d {
-        .Document | .Frame => "u=0, i", .Style => "u=0", .Script => "u=1", .Font => "u=1"
-        .Image => "u=2, i", .Fetch | .Xhr => "u=1, i", _ => ""
+/// How urgent a request is to a server, from 0 to 4, as Chrome has it.
+priv fn urgency_of(req: net.Request) -> u8 {
+    if req.urgency is .Some(u) { return u }
+    match req.dest {
+        .Document | .Frame | .Style | .Font => 0
+        .Script => if imports(req) { 0 } else { 1 }
+        .Fetch | .Xhr => 1
+        .Worker => if req.worker == .Inside { 1 } else { 4 }
+        .Other => if is_prefetch(req) { 4 } else { 3 }
+        .Image | .Media | .WebSocket => 3
     }
+}
+
+/// `importScripts` in a worker.
+priv fn imports(req: net.Request) -> bool { req.worker == .Inside && req.dest == .Script && req.mode == .NoCors }
+
+priv fn is_prefetch(req: net.Request) -> bool {
+    req.dest == .Other && req.headers.any({ h => std.text.eq_ignore_ascii_case(h.name, "sec-purpose") })
+}
+
+/// The `priority` header of RFC 9218: `i` for what can be used before it is complete, and nothing for the default.
+priv fn priority_for(req: net.Request) -> str {
+    let steps = match req.dest {
+        .Style | .Font | .WebSocket => false
+        .Script => imports(req)
+        .Worker => req.worker != .Inside
+        .Other => is_prefetch(req)
+        _ => true
+    }
+    let u = urgency_of(req)
+    if u == 3 { return if steps { "i" } else { "" } }
+    if steps { "u=$u, i" } else { "u=$u" }
 }
 
 /// `Referer` under `strict-origin-when-cross-origin`, the default policy. "" for none.
@@ -112,11 +143,15 @@ pub fn request_headers(i: HeaderInput) -> Vec<net.Header> {
     let out: Vec<net.Header> = []
     let nav = i.req.mode == .Navigate || i.req.dest == .Document || i.req.dest == .Frame
     let secure = is_trustworthy(i.url)
+    let claims = i.config.headers.any({ h => is_hint(net.lower(h.name)) })
     // What the caller sets replaces what we would have sent, and keeps our place for it.
     let mine: Vec<net.Header> = []
     let body = i.req.body.len()
     if !i.req.non_replayable && (body > 0 || i.method == "POST" || i.method == "PUT" || i.method == "PATCH") { mine.push(net.Header { name: "content-length", value: "$body" }) }
     for k in 0..i.extra.len() { mine.push(i.extra[k].clone()) }
+    if claims && nav && i.method == "POST" && !has_header(i.extra, "cache-control") && !has_header(i.req.headers, "cache-control") {
+        mine.push(net.Header { name: "cache-control", value: "max-age=0" })
+    }
     if body > 0 && !i.h2 {
         for h in i.req.headers {
             if std.text.eq_ignore_ascii_case(h.name, "expect") && std.text.eq_ignore_ascii_case(h.value, "100-continue") {
@@ -129,7 +164,11 @@ pub fn request_headers(i: HeaderInput) -> Vec<net.Header> {
     mine.push(net.Header { name: "user-agent", value: if i.config.user_agent.is_empty() { DEFAULT_USER_AGENT } else { net.own(i.config.user_agent) } })
     let accept = if i.config.prefer_markdown && i.req.dest is .Document {
         "text/markdown, text/html;q=0.9, */*;q=0.8"
-    } else { accept_for(i.req.dest) }
+    } else {
+        let usual = accept_for(if is_prefetch(i.req) { .Document } else { i.req.dest })
+        // Whoever claims to be Chrome says that it reads JPEG XL; `exchange.blood` asks again if one comes.
+        if claims && !i.no_jxl { usual.replace("image/avif,", "image/jxl,image/avif,") } else { usual }
+    }
     mine.push(net.Header { name: "accept", value: move accept })
     if !i.origin.is_empty() { mine.push(net.Header { name: "origin", value: net.own(i.origin) }) }
     if secure {
@@ -137,21 +176,20 @@ pub fn request_headers(i: HeaderInput) -> Vec<net.Header> {
         mine.push(net.Header { name: "sec-fetch-site", value: site })
         mine.push(net.Header { name: "sec-fetch-mode", value: fetch_mode(i.req.mode, i.req.dest) })
         if i.req.dest == .Document { mine.push(net.Header { name: "sec-fetch-user", value: "?1" }) }
-        mine.push(net.Header { name: "sec-fetch-dest", value: fetch_dest(i.req.dest) })
+        mine.push(net.Header { name: "sec-fetch-dest", value: match i.req.worker { .Shared => "sharedworker", .Service => "serviceworker", _ => fetch_dest(i.req.dest) } })
+        if claims && i.foreign { mine.push(net.Header { name: "sec-fetch-storage-access", value: "active" }) }
     }
     if i.page is .Some(p) {
         let r = request_referer(i.req,p,i.url)
         if !r.is_empty() { mine.push(net.Header { name: "referer", value: move r }) }
     }
-    // Brotli and Zstandard only over TLS, where no old middlebox can mangle them, and not for a
-    // stream a script reads: they are decoded at the end.
-    let live = i.req.stream && (i.req.dest == .Fetch || i.req.dest == .Xhr)
-    let ranged = i.req.headers.any({ h => std.text.eq_ignore_ascii_case(h.name,"range") })
-    mine.push(net.Header { name: "accept-encoding", value: if ranged { "identity" } else if secure && !live { "gzip, deflate, br, zstd" } else if live { "gzip" } else { "gzip, deflate" } })
+    // Brotli and Zstandard only over TLS, where no old middlebox can mangle them.
+    let ranged = i.req.dest == .Media || i.req.headers.any({ h => std.text.eq_ignore_ascii_case(h.name,"range") })
+    mine.push(net.Header { name: "accept-encoding", value: if ranged { "identity" } else if secure { "gzip, deflate, br, zstd" } else { "gzip, deflate" } })
     if !i.config.accept_language.is_empty() { mine.push(net.Header { name: "accept-language", value: net.own(i.config.accept_language) }) }
     if !i.cookie.is_empty() { mine.push(net.Header { name: "cookie", value: net.own(i.cookie) }) }
     if i.h2 {
-        let p = priority_for(i.req.dest)
+        let p = priority_for(i.req)
         if !p.is_empty() { mine.push(net.Header { name: "priority", value: p }) }
     }
     for m in move mine {
@@ -170,24 +208,22 @@ pub fn request_headers(i: HeaderInput) -> Vec<net.Header> {
         }
     }
     for k in 0..i.req.headers.len() { add_header(mut out, i.req.headers[k]) }
-    let hinted = false
     for h in i.config.headers {
         let name = net.lower(h.name)
         if client_reserved(name, i.h2) { continue }
-        if is_hint(name) {
-            // Chrome tells no hints to a server that anyone may listen to, nor from a worker's own request.
-            if !secure || i.req.dest is .Worker | .WebSocket { continue }
-            hinted = true
-        }
+        if is_hint(name) && (!secure || !takes_hints(i.req)) { continue }
         add_header(mut out, h, true)
     }
-    if hinted { in_chrome_order(mut out, i.req, nav) }
+    if claims { in_chrome_order(mut out, i.req, nav) }
     out
 }
 
+/// Chrome's workers send no client hints, neither for their script nor for what it asks for.
+priv fn takes_hints(req: net.Request) -> bool { !(req.dest is .Worker | .WebSocket) && req.worker != .Inside }
+
 priv fn is_hint(name: str) -> bool { name.starts_with("sec-ch-ua") }
 
-/// Where a header goes in a request with client hints. Measured on Chromium 161 over HTTP/2: the
+/// Where a header goes in a request of a browser with client hints. Measured on Chrome 160 over HTTP/2: the
 /// network process writes some, the page's process others, and each kind of request has its own order.
 /// Equal ranks keep the order they have.
 priv fn chrome_rank(name: str, req: net.Request, nav: bool) -> u32 {
@@ -218,8 +254,8 @@ priv fn chrome_rank(name: str, req: net.Request, nav: bool) -> u32 {
     match name {
         "content-length" => 0
         "cache-control" | "pragma" => 1
-        // A module script and a font are asked for with CORS before anything else is known.
-        "origin" => if req.dest is .Script | .Font | .Style { 2 } else { 70 }
+        // An element that asks with CORS does so before anything else is known.
+        "origin" => if req.dest is .Worker { 31 } else if req.dest is .Script | .Font | .Style | .Image { 2 } else { 70 }
         "sec-ch-ua-full-version-list" => 9
         "sec-ch-ua-platform" => 10
         "accept" => if own { 35 } else { 60 }
@@ -231,10 +267,11 @@ priv fn chrome_rank(name: str, req: net.Request, nav: bool) -> u32 {
         "sec-ch-ua-wow64" => 52
         "sec-ch-ua-arch" => 53
         "sec-ch-ua-full-version" => 54
-        "content-type" => 45
+        "content-type" | "sec-purpose" => 45
         "sec-ch-ua-platform-version" => 56
-        // With the hints that a server has to ask for, `User-Agent` comes after them.
-        "user-agent" => 30
+        "user-agent" => if req.dest is .Worker && req.worker != .Inside { 85 } else if has_header(req.headers, "accept-language") { 43 } else { 30 }
+        "accept-language" => if own { 25 } else { 91 }
+        "range" => if req.dest is .Media { 94 } else { 20 }
         _ => common_rank(name) ?? 20
     }
 }
@@ -260,8 +297,17 @@ priv fn common_rank(name: str) -> Option<u32> {
 priv fn in_chrome_order(mut out: Vec<net.Header>, req: net.Request, nav: bool) {
     let asked = out.any({ h => h.name == "sec-ch-ua-full-version-list" })
     let ranked: Vec<(u32, u64, net.Header)> = []
+    let first = req.dest is .Script | .Font | .Style | .Image && has_header(out, "origin")
     for i in 0..out.len() {
-        let rank = if asked && !nav && out[i].name == "user-agent" { 55 } else { chrome_rank(out[i].name, req, nav) }
+        let rank = chrome_rank(out[i].name, req, nav)
+        // The hints that a server has to ask for move others back.
+        if asked && !nav {
+            match out[i].name {
+                "user-agent" | "content-type" => rank = 55
+                "sec-ch-ua-platform" => if first { rank = 8 }
+                _ => {}
+            }
+        }
         ranked.push((rank, i, out[i].clone()))
     }
     ranked.sort_by({ a, b => if a.0 == b.0 { a.1.cmp(b.1) } else { a.0.cmp(b.0) } })

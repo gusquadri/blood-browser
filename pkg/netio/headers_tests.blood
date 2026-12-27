@@ -181,27 +181,35 @@ test "Markdown preference only affects the main request and explicit Accept wins
 }
 
 priv fn hinted(dest: Dest, method: str, own: Vec<Header>, secure: bool = true) -> str {
-    let url = std.url.parse(if secure { "https://a.test/p" } else { "http://a.test/p" }) ?? return ""
+    let nav = dest is .Document | .Frame
+    let body: Vec<u8> = if method == "POST" { [1] } else { [] }
+    order(claimed(Request {
+        url: if secure { "https://a.test/p" } else { "http://a.test/p" }, method: method.clone(), dest, body: move body
+        headers: own.clone(), mode: if nav { .Navigate } else { .Cors }
+    }, if method == "POST" { "https://a.test" } else { "" }))
+}
+
+/// What goes out for `req` when the browser says that it is Chrome.
+priv fn claimed(req: Request, origin: str = "", foreign: bool = false, more: Vec<Header> = [], no_jxl: bool = false) -> Vec<Header> {
+    let url = std.url.parse(req.url) ?? return []
     let hints: Vec<Header> = [
         Header { name: "Sec-CH-UA", value: "brands" }, Header { name: "Sec-CH-UA-Mobile", value: "?0" }
         Header { name: "Sec-CH-UA-Platform", value: "\"macOS\"" }
     ]
-    let cfg = Config { user_agent: "Mine", headers: move hints }
-    let body: Vec<u8> = if method == "POST" { [1] } else { [] }
-    let nav = dest is .Document | .Frame
-    let req = Request { url: url.text.clone(), dest, body: move body, headers: own.clone(), mode: if nav { .Navigate } else { .Cors } }
+    let cfg = Config { user_agent: "Mine", accept_language: "en", headers: move hints }
     let page = Option.Some(url.clone())
-    let extra: Vec<Header> = []
-    let all = request_headers(HeaderInput {
-        url, req, method, config: cfg, page, rel: .Same, origin: if method == "POST" { "https://a.test" } else { "" }
-        cookie: "c=1", h2: true, extra
+    request_headers(HeaderInput {
+        url, req, method: req.method, config: cfg, page, rel: .Same, origin, cookie: "c=1", h2: true, extra: more, foreign, no_jxl
     })
+}
+
+priv fn order(all: Vec<Header>) -> str {
     let names: Vec<str> = []
     for h in all { names.push(h.name.replace("sec-ch-ua", "ua").replace("sec-fetch-", "to-")) }
     std.text.join(names, " ")
 }
 
-/// Each line as Chromium 161 sent it.
+/// Each line as Chrome 160 sent it.
 test "a request with client hints has Chrome's order" {
     let last = "accept-encoding accept-language cookie priority"
     assert hinted(.Document, "GET", []) == "ua ua-mobile ua-platform upgrade-insecure-requests user-agent accept to-site to-mode to-user to-dest referer $last"
@@ -220,4 +228,76 @@ test "client hints go neither to a server without TLS nor with a worker's script
     let b = std.bytes.Bytes.new()
     push_title(mut b, "sec-ch-ua-mobile")
     assert std.text.from_utf8_lossy(b) == "sec-ch-ua-mobile"
+}
+
+test "elements, workers and prefetches have their own order in Chrome" {
+    let last = "accept-encoding accept-language cookie"
+    let url = "https://a.test/p"
+    let to = "to-site to-mode to-dest"
+    let a = "https://a.test"
+    let picture = Request { url: url.clone(), dest: .Image, mode: .Cors }
+    assert order(claimed(picture, a)) == "origin ua-platform user-agent ua ua-mobile accept $to referer $last priority"
+    assert order(claimed(picture, "", true)) == "ua-platform user-agent ua ua-mobile accept $to to-storage-access referer $last priority"
+    let video = Request { url: url.clone(), dest: .Media, headers: [Header { name: "range", value: "bytes=0-" }] }
+    let sent = claimed(video)
+    assert order(sent) == "ua-platform user-agent ua ua-mobile accept $to referer $last range priority"
+    assert header_all(sent, "accept-encoding") == "identity" && header_all(sent, "priority") == "i"
+    let ahead = Request { url: url.clone(), headers: [Header { name: "sec-purpose", value: "prefetch" }] }
+    sent = claimed(ahead)
+    assert order(sent) == "ua-platform user-agent ua sec-purpose ua-mobile accept $to referer $last priority"
+    assert header_all(sent, "accept").starts_with("text/html,") && header_all(sent, "priority") == "u=4, i"
+    let own = Request { url: url.clone(), dest: .Fetch, headers: [Header { name: "x-zed", value: "1" }, Header { name: "accept-language", value: "pt" }] }
+    assert order(claimed(own)) == "ua-platform x-zed accept-language ua user-agent ua-mobile accept $to referer accept-encoding cookie priority"
+
+    let worker = Request { url: url.clone(), dest: .Worker, mode: .SameOrigin }
+    sent = claimed(worker)
+    assert order(sent) == "accept $to referer user-agent $last priority" && header_all(sent, "priority") == "u=4, i"
+    worker.worker = .Shared
+    assert header_all(claimed(worker), "sec-fetch-dest") == "sharedworker"
+    worker.worker = .Service
+    assert header_all(claimed(worker), "sec-fetch-dest") == "serviceworker"
+    let module = Request { url: url.clone(), dest: .Worker, mode: .Cors, worker: .Inside }
+    sent = claimed(module, a)
+    assert order(sent) == "user-agent origin accept $to referer $last priority" && header_all(sent, "priority") == "u=1"
+    let script = Request { url: url.clone(), dest: .Script, worker: .Inside }
+    sent = claimed(script)
+    assert order(sent) == "user-agent accept $to referer $last priority" && header_all(sent, "priority") == "u=0, i"
+    let inner = Request { url: url.clone(), dest: .Fetch, mode: .Cors, worker: .Inside }
+    assert order(claimed(inner, a)) == "user-agent accept origin $to referer $last priority"
+}
+
+test "hints that a server asked for move other headers" {
+    let more: Vec<Header> = []
+    for name in ["full-version", "arch", "platform-version", "model", "bitness", "wow64", "full-version-list", "form-factors"] {
+        more.push(Header { name: "sec-ch-ua-$name", value: "1" })
+    }
+    let post = Request { url: "https://a.test/p", method: "POST", dest: .Fetch, mode: .Cors, body: [1], headers: [Header { name: "content-type", value: "text/plain" }] }
+    let sent = order(claimed(post, "https://a.test", false, more))
+    assert sent.starts_with("content-length ua-full-version-list ua-platform ua ") && sent.contains(" user-agent content-type ua-platform-version accept origin ")
+    let font = Request { url: "https://a.test/p", dest: .Font, mode: .Cors }
+    assert order(claimed(font, "https://a.test", false, more)).starts_with("origin ua-platform ua-full-version-list ua ")
+}
+
+priv fn asks(urgency: Option<u8>, dest: Dest) -> str {
+    header_all(claimed(Request { url: "https://a.test/p", dest, urgency }), "priority")
+}
+
+test "priority says what is urgent, and nothing for the default" {
+    assert asks(.None, .Style) == "u=0" && asks(.Some(2), .Style) == "u=2" && asks(.Some(4), .Style) == "u=4"
+    assert asks(.None, .Script) == "u=1" && asks(.Some(3), .Script) == "" && asks(.None, .Font) == "u=0"
+    assert asks(.None, .Image) == "i" && asks(.Some(2), .Image) == "u=2, i" && asks(.Some(0), .Xhr) == "u=0, i"
+}
+
+test "JPEG XL is claimed with the rest, until it comes" {
+    let picture = Request { url: "https://a.test/p", dest: .Image }
+    assert header_all(claimed(picture), "accept").starts_with("image/jxl,image/avif,")
+    assert header_all(claimed(picture, "", false, [], true), "accept") == accept_for(.Image)
+    assert header_all(claimed(Request { url: "https://a.test/p", dest: .Document }), "accept").contains(";q=0.9,image/jxl,image/avif,")
+    assert !accept_for(.Document).contains("jxl")
+}
+
+test "a form that is sent asks caches for nothing old" {
+    let form = Request { url: "https://a.test/p", method: "POST", dest: .Document, mode: .Navigate, body: [1] }
+    assert order(claimed(form, "https://a.test")).starts_with("content-length cache-control ua ")
+    assert header_all(claimed(form), "cache-control") == "max-age=0"
 }

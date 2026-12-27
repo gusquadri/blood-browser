@@ -69,6 +69,8 @@ priv struct Job {
     keep: Vec<CacheKeep> = []
     /// The server got a second request because the first lacked a client hint it needs.
     asked_again: bool = false
+    /// It gets one more because it answered with JPEG XL.
+    no_jxl: bool = false
 }
 
 @derive(Copy, Eq, Show)
@@ -405,9 +407,9 @@ priv fn Io.tick(mut io: Io) needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.s
         }
         io.soon(io.jobs[i].end_ns)
         io.soon(io.jobs[i].idle_ns)
+        io.job_look(i.to_u32())
     }
     for i in 0..io.conns.len_linear() { io.conn_tick(i.to_u32()) }
-        io.job_look(i.to_u32())
     for i in 0..io.lookups.len_linear() { io.dns_tick(i) }
 }
 

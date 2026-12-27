@@ -35,7 +35,7 @@ pub fn Io.hear_wishes(mut io: Io, ji: u64, headers: Vec<Header>) -> bool {
 pub fn Io.wished_hints(io: Io, ji: u64) -> Vec<Header> {
     let out: Vec<Header> = []
     let req: view Request = io.jobs[ji].req
-    if io.wishes.is_empty() || req.dest is .Worker | .WebSocket || !is_trustworthy(io.jobs[ji].url) { return out }
+    if io.wishes.is_empty() || !takes_hints(req) || !is_trustworthy(io.jobs[ji].url) { return out }
     let origin = origin_of(io.jobs[ji].url)
     if req.dest != .Document {
         let top = std.url.parse(if req.top.is_empty() { req.referrer.clone() } else { req.top.clone() }) ?? return out
@@ -46,4 +46,12 @@ pub fn Io.wished_hints(io: Io, ji: u64) -> Vec<Header> {
         for h in io.more_hints { if w.names.contains(h.name) { out.push(h.clone()) } }
     }
     out
+}
+
+/// A picture came in JPEG XL, which only the claim to be Chrome brings us. It is asked for once more without that.
+pub fn Io.jxl_came(mut io: Io, ji: u64, headers: Vec<Header>) -> bool {
+    if io.jobs[ji].no_jxl || io.jobs[ji].method != "GET" || !header_all(headers, "content-type").starts_with("image/jxl") { return false }
+    if !header_all(io.jobs[ji].sent, "accept").contains("image/jxl") { return false }
+    io.jobs[ji].no_jxl = true
+    true
 }

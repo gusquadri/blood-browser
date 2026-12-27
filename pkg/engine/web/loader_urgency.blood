@@ -1,0 +1,60 @@
+/// How urgent Chrome calls the requests of a page (`net.Request.urgency`): by what they are for, where in the document they
+/// stand and what the page says with `fetchpriority`. Servers see it in the `priority` header and in HTTP/2 frames.
+namespace web
+
+/// So many pictures at the start of a document are likely to be seen first.
+priv const FIRST_PICTURES: u32 = 5
+/// Pictures of no more square pixels than this, by their attributes, aren't among them.
+priv const SMALL_PICTURE: u64 = 10000
+
+/// The urgency of a request that usually has `usual`, after what the page wished.
+priv fn urgency(hint: net.Priority, usual: u8, style: bool = false) -> Option<u8> {
+    .Some(match hint {
+        .High => std.num.min(usual, 1)
+        .Low => if style && usual == 0 { 1 } else { std.num.max(usual, 3) }
+        _ => usual
+    })
+}
+
+/// `found`: the parser met it in the document. `late`: nothing waits for it.
+priv fn script_urgency(h: Host, hint: net.Priority, module: bool, found: bool, late: bool) -> Option<u8> {
+    urgency(hint, if module { 1 } else if late { 3 } else if found && h.view.spec.pictured { 2 } else { 1 })
+}
+
+/// `applies`: its media does, and it isn't turned off.
+priv fn sheet_urgency(h: Host, hint: net.Priority, found: bool, applies: bool) -> Option<u8> {
+    urgency(hint, if !applies { 4 } else if found && h.view.spec.pictured { 2 } else { 0 }, true)
+}
+
+/// Counts the picture too. `first`: it may be one of the first in the document.
+priv fn picture_urgency(mut h: Host, hint: net.Priority, first: bool) -> Option<u8> {
+    h.view.spec.pictured = true
+    if !first || h.view.spec.pictures >= FIRST_PICTURES { return urgency(hint, 3) }
+    h.view.spec.pictures += 1
+    urgency(hint, if hint is .Auto { 2 } else { 3 })
+}
+
+/// Whether the parser, still at work, made `n`.
+priv fn met_in_document(h: Host, n: base.NodeId) -> bool {
+    n.is_some() && !h.view.parser.is_empty() && h.doc.at(n).flags & dom.F_SCRIPT_MADE == 0
+}
+
+/// Whether `n` may be one of the first pictures in its document.
+priv fn is_first_picture(d: dom.Document, n: base.NodeId) -> bool {
+    if n.is_none() || !d.is_element(n, base.atom.IMG) || lower(attr_or_empty(d, n, base.atom.LOADING)) == "lazy" { return false }
+    let w = pixels(attr_or_empty(d, n, base.atom.WIDTH))
+    let h = pixels(attr_or_empty(d, n, base.atom.HEIGHT))
+    if w is .Some(0) || h is .Some(0) { return false }
+    !(w is .Some(x) && h is .Some(y) && x * y <= SMALL_PICTURE)
+}
+
+/// The number at the start of a `width` or `height` attribute.
+priv fn pixels(text: str) -> Option<u64> {
+    let t = text.trim_view()
+    let n: u64 = 0
+    while n < t.len() && n < 9 && t.byte(n) >= 48 && t.byte(n) <= 57 { n += 1 }
+    if n == 0 { return .None }
+    let v: u64 = 0
+    for i in 0..n { v = v * 10 + (t.byte(i) - 48).to_u64() }
+    .Some(v)
+}

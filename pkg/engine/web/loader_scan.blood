@@ -454,7 +454,9 @@ priv fn start_sheet(mut h: Host, move slot: SheetSlot) -> u32 {
     let slot_ref: view SheetSlot = h.view.sheets[ix]
     let priority = fetch_priority(h.doc, slot_ref.owner, if media_ok(h, slot_ref.media) && !slot_ref.disabled { .Auto } else { .Low })
     let owner = slot_ref.owner
-    let req = net.Request { url: move url, dest: .Style, referrer: move referrer, priority }
+    let link = h.doc.is_element(owner, base.atom.LINK) && slot_ref.importer == NO_SLOT
+    let urgency = sheet_urgency(h, fetch_priority(h.doc, owner, .Auto), link && met_in_document(h, owner), media_ok(h, slot_ref.media) && !slot_ref.disabled)
+    let req = net.Request { url: move url, dest: .Style, referrer: move referrer, priority, urgency }
     // With `crossorigin` another origin must allow it, also the one a redirect leads to.
     if h.doc.is_element(owner, base.atom.LINK) { ask_with_cors(h.doc, owner, mut req) }
     let _ = h.request(move req, .Sheet(ix))

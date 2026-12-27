@@ -34,7 +34,7 @@ priv fn source_connect(mut rt: js.Runtime, h: Handle) {
     let credentials: net.Credentials = if EventSource_with_credentials(rt,h) { .Include } else { .SameOrigin }
     let last = rt.host.slots.event_source.at[h.ix].last.clone()
     let req = net.Request { url:strip_fragment(EventSource_url(rt,h)), dest:.Fetch, mode:.Cors, cache:.NoStore,
-        referrer:rt.host.doc.url.clone(),credentials,stream:true,headers:[net.Header { name:"accept",value:"text/event-stream" }] }
+        referrer:rt.host.doc.url.clone(),credentials,stream:true,worker:worker_use(rt.host),headers:[net.Header { name:"accept",value:"text/event-stream" }] }
     if !last.is_empty() { req.headers.push(net.Header { name:"last-event-id",value:move last }) }
     let id = rt.host.fetch(move req,API_SSE,token)
     rt.host.slots.event_source.at[h.ix].id = id.raw

@@ -28,6 +28,7 @@ pub struct SyncClient {
 
 /// Whether the document being run is a worker's.
 pub fn Host.in_worker(h: Host) -> bool { h.platform.realm.worker_ix != NO_SLOT }
+priv fn worker_use(h: Host) -> net.WorkerUse { if h.in_worker() { .Inside } else { .No } }
 
 pub struct SyncTraffic {
     pub windows: Map<u32, SyncPolicy> = Map.new()

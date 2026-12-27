@@ -85,11 +85,12 @@ priv fn worker_source(mut h: Host, address: str, kind: WorkerLoad, hook:Option<S
         else if worker.module { match worker.credentials { .Omit => .Omit, .Include => .Include, _ => .SameOrigin } }
         else { .SameOrigin }
     let mode: net.Mode = match kind { .Entry => .SameOrigin, .Classic => .NoCors, _ => .Cors }
-    let dest: net.Dest = if kind is .Entry { .Worker } else { .Script }
+    let dest: net.Dest = if kind is .Entry | .Module { .Worker } else { .Script }
+    let worker: net.WorkerUse = if !(kind is .Entry) { .Inside } else if worker.shared { .Shared } else { .No }
     let referrer = if h.doc.url.starts_with("blob:") { "$origin/" } else { h.doc.url.clone() }
     let policy: Option<net.CspRedirectPolicy> = if kind is .Entry { .None } else { worker_redirect_policy(h, policy_origin) }
     let id = h.io.start(net.Request { url: move url, dest, mode, credentials, referrer: move referrer, worker_policy: move policy,
-        referer_policy: "no-referrer", timeout_ms: 5000 })
+        referer_policy: h.view.referer_policy.clone(), worker, timeout_ms: 5000 })
     let stop = std.num.min(h.deadline, now() + 5000000000)
     inspect_sync(mut h,hook,id.raw,stop)
     let ok = false

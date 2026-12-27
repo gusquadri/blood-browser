@@ -143,6 +143,7 @@ priv fn request_script(mut h: Host, ix: u32, url: str, module: bool) {
     let node = h.view.scripts.items[ix].node
     let later = h.view.scripts.items[ix].order is .Async | .Deferred | .Ordered
     req.priority = fetch_priority(h.doc, node, if later { .Low } else { .Auto })
+    req.urgency = script_urgency(h, fetch_priority(h.doc, node, .Auto), module, met_in_document(h, node), later)
     if module || (node.is_some() && h.doc.has_attr(node, base.atom.CROSSORIGIN)) {
         req.mode = .Cors
         if node.is_none() || attr_or_empty(h.doc, node, base.atom.CROSSORIGIN) != "use-credentials" { req.credentials = .SameOrigin }

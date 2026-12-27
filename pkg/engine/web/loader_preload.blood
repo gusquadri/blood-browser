@@ -14,6 +14,9 @@ pub struct Speculation {
     pub waiting: Vec<(u64, base.NodeId)> = []
     /// The address each prefetch link has had its event for: a link can be scanned more than once.
     pub hinted: Map<u32, str> = Map.new()
+    /// How many pictures counted as the first in the document, and whether any was asked for: see `picture_urgency`.
+    pub pictures: u32 = 0
+    pub pictured: bool = false
 }
 
 pub struct Ahead { pub parser: html.Parser, pub doc: dom.Document, pub seen: u64, pub bytes: u64 = 0 }
@@ -34,6 +37,11 @@ pub struct Preload {
 
 priv fn matches_request(e: Preload, req: net.Request) -> bool {
     e.url == req.url && e.dest == req.dest && e.mode == req.mode && e.credentials == req.credentials
+}
+
+priv fn foreseen(spec: Speculation, req: net.Request) -> bool {
+    for e in spec.entries { if matches_request(e, req) { return true } }
+    false
 }
 
 /// Guessing later requests must not use up the budget for a real link:
@@ -62,7 +70,7 @@ priv fn speculate(mut h: Host, move req: net.Request, declared: bool = false) {
     if declared { if links >= LINK_LIMIT { return } }
     else if req.dest is .Image { if pictures >= PICTURE_LIMIT { return } }
     else if files >= SCAN_LIMIT { return }
-    for e in h.view.spec.entries { if matches_request(e, req) { return } }
+    if foreseen(h.view.spec, req) { return }
     let i = h.view.spec.entries.len().to_u32()
     let item = Preload { url: req.url.clone(), dest: req.dest, mode: req.mode, credentials: req.credentials, id: net.ReqId { raw: 0 } }
     item.id = h.request(move req, .Preload(i))
@@ -118,6 +126,7 @@ priv fn ahead(mut h: Host, more: [u8], finish: bool) {
         }
         let req = net.Request { url: "", referrer: h.doc.url.clone() }
         let predicted: str = ""
+        let module = false
         let src: view str = attr_or_empty(a.doc, n, base.atom.SRC)
         if tag == base.atom.LINK {
             if !h.o.styles || a.doc.has_attr(n, base.atom.DISABLED) || !has_word(attr_or_empty(a.doc, n, base.atom.REL), "stylesheet")
@@ -129,7 +138,8 @@ priv fn ahead(mut h: Host, more: [u8], finish: bool) {
             let t = lower(attr_or_empty(a.doc, n, base.atom.TYPE).trim_view())
             if !classic_type(t) && t != "module" { continue }
             req.dest = .Script
-            if t == "module" || a.doc.has_attr(n, base.atom.CROSSORIGIN) {
+            module = t == "module"
+            if module || a.doc.has_attr(n, base.atom.CROSSORIGIN) {
                 req.mode = .Cors
                 if attr_or_empty(a.doc, n, base.atom.CROSSORIGIN) != "use-credentials" { req.credentials = .SameOrigin }
             }
@@ -156,6 +166,13 @@ priv fn ahead(mut h: Host, more: [u8], finish: bool) {
             req.url = url.clone()
             let slow = tag == base.atom.SCRIPT && (a.doc.has_attr(n, base.atom.ASYNC) || a.doc.has_attr(n, base.atom.DEFER))
             req.priority = fetch_priority(a.doc, n, if slow { .Low } else { .Auto })
+            let hint = fetch_priority(a.doc, n, .Auto)
+            let first = req.dest is .Image && is_first_picture(a.doc, n) && !foreseen(h.view.spec, req)
+            req.urgency = match req.dest {
+                .Style => sheet_urgency(h, hint, true, true)
+                .Script => script_urgency(h, hint, module, true, slow)
+                _ => picture_urgency(mut h, hint, first)
+            }
             speculate(mut h, move req)
         }
     }
@@ -182,7 +199,7 @@ priv fn preload_link(mut h: Host, n: base.NodeId) {
         if href.is_empty() || !media_ok(h, attr_or_empty(h.doc, n, base.atom.MEDIA)) { return }
         let .Some(url) = h.resolve(href) else { return }
         if !(url.starts_with("https://") || url.starts_with("http://")) || fetch_origin(h.doc.url) != fetch_origin(url) { return }
-        let req = net.Request { url: url.clone(), dest: .Other, referrer: h.doc.url.clone(), priority: .Low,
+        let req = net.Request { url: url.clone(), dest: .Other, referrer: h.doc.url.clone(), priority: .Low, urgency: .Some(4),
             headers: [net.Header { name: "sec-purpose", value: "prefetch" }] }
         let old = h.view.spec.entries.len()
         speculate(mut h, move req)
@@ -215,7 +232,9 @@ priv fn preload_link(mut h: Host, n: base.NodeId) {
     let href: view str = attr_or_empty(h.doc, n, base.atom.HREF)
     if href.is_empty() { return }
     let .Some(url) = h.resolve(href) else { return }
-    let req = net.Request { url: url.clone(), dest, referrer: h.doc.url.clone(), priority: fetch_priority(h.doc, n, .Auto) }
+    let hint = fetch_priority(h.doc, n, .Auto)
+    let usual: u8 = match dest { .Style => 0, .Image => 3, _ => 1 }
+    let req = net.Request { url: url.clone(), dest, referrer: h.doc.url.clone(), priority: hint, urgency: urgency(hint, usual, dest is .Style) }
     if module || h.doc.has_attr(n, base.atom.CROSSORIGIN) {
         req.mode = .Cors
         if attr_or_empty(h.doc, n, base.atom.CROSSORIGIN) != "use-credentials" { req.credentials = .SameOrigin }
