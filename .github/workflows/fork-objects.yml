@@ -1,0 +1,52 @@
+name: Fork objects
+# The program for Apple silicon up to the last step, made on Linux: GitHub at times has no macOS runner for hours.
+# packaging/ci/link-macos.sh makes the program of it on any Mac. Publishes nothing: the objects are a workflow artifact.
+on:
+  push:
+    branches: [real-window, real-window-objects]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-objects-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  objects:
+    name: Objects
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Provision compiler memory
+        run: packaging/ci/provision-compiler-memory.sh
+      - name: Install compiler dependencies and Blood
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld >/dev/null
+          for wait in 20 40 80 0; do ./install.sh toolchain && break; [ $wait != 0 ] || exit 1; sleep $wait; done
+      - name: Emit
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH" BLOOD_QUERY_V2_COLD=1
+          time timeout -k 30 3000 blood build app.main --emit-ir --target aarch64-apple-darwin -o "$RUNNER_TEMP/ir"
+          du -sh "$RUNNER_TEMP/ir"
+      - name: Compile
+        run: |
+          cd "$RUNNER_TEMP/ir"
+          export cflags=$(sed -n 's/^cflags: //p' MANIFEST.txt)
+          echo "$cflags"
+          grep -v '^[0-9]*-[^ ]*\.ll ' MANIFEST.txt || true
+          time sed -n 's/^\([0-9][0-9]*-[^ ]*\.ll\) [0-9].*/\1/p' MANIFEST.txt | tr '\n' '\0' |
+            xargs -0 -r -n1 -P 4 sh -c 'set -f; exec clang -c $cflags "$1" -o "$1.o"' sh
+          rm -f ./*.ll
+          tar -czf "$RUNNER_TEMP/objects.tar.gz" .
+          ls -la "$RUNNER_TEMP/objects.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-arm64-objects
+          path: ${{ runner.temp }}/objects.tar.gz
+          retention-days: 14
