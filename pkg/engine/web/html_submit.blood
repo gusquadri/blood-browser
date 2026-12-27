@@ -217,7 +217,7 @@ priv fn submit_form(mut rt: js.Runtime, form: base.NodeId, button: base.NodeId, 
     if !connected(rt.host.doc, form) { return }
     let encoding = form_encoding(mut rt.host,form)
     let .Ok(body) = try submission_body(mut rt, entries, enc, encoding) else { return }
-    let req = net.Request { url: base.own(action), dest: .Document, mode: .Navigate, stream: true, referrer: rt.host.doc.url.clone(),
+    let req = net.Request { url: base.own(action), dest: .Document, mode: .Navigate, stream: true, referrer: rt.host.doc.url.clone(), referer_policy: rt.host.view.referer_policy.clone(), user: .Some(user_active(rt.host)),
         chain: net.Chain { form_submission: true, secure_context: mixed_client(rt.host).starts_with("https:") } }
     if method == "post" {
         req.method = "POST"
@@ -230,11 +230,11 @@ priv fn submit_form(mut rt: js.Runtime, form: base.NodeId, button: base.NodeId, 
         let query = std.text.from_utf8(body.0) ?? ""
         req.url = "${action[..stop]}?$query${action[end..]}"
     }
+    let rel = lower(ha(rt.host.doc, form, "rel"))
+    let quiet = has_word(rel, "noreferrer")
+    if quiet { req.referer_policy = "no-referrer" }
     if rt.host.tools.out.is_some() && submit_setting(rt.host.doc, form, button, "target") == "_blank" {
         if rt.host.view.no_popups || !rt.host.o.scripts || rt.host.tops.len() >= MAX_WINDOWS { return }
-        let rel = lower(ha(rt.host.doc, form, "rel"))
-        let quiet = has_word(rel, "noreferrer")
-        if quiet { req.referer_policy = "no-referrer" }
         let linked = has_word(rel, "opener") && !quiet && !has_word(rel, "noopener")
         let size = frame_view(rt.host, frame_top(rt.host, rt.host.at)).size
         let context = open_top(mut rt.host, linked, "", size)

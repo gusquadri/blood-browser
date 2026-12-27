@@ -55,6 +55,31 @@ priv fn hint_headers(mut headers: Vec<net.Header>, hints: std.json.Value) {
     if j_has(hints,"platform") { put_header(mut headers,"Sec-CH-UA-Platform",q(j_str(hints,"platform"))) }
 }
 
+/// All that a server may ask for, in the order Chrome sends it with a navigation.
+priv fn page_hints(h: web.Host) -> Vec<net.Header> {
+    let out: Vec<net.Header> = []
+    let agent = high_hint_headers(h.tools.client_hints)
+    if agent.is_empty() { return out }
+    let memory = css.num_text(h.o.identity.memory)
+    let scale = css.num_text(h.o.scale.to_f64())
+    let width = css.num_text(h.o.width.to_f64())
+    put_header(mut out, "device-memory", memory)
+    put_header(mut out, "sec-ch-device-memory", memory)
+    put_header(mut out, "dpr", scale)
+    put_header(mut out, "sec-ch-dpr", scale)
+    put_header(mut out, "viewport-width", width)
+    put_header(mut out, "sec-ch-viewport-width", width)
+    put_header(mut out, "sec-ch-viewport-height", css.num_text(h.o.height.to_f64()))
+    put_header(mut out, "rtt", css.num_text(h.round_trip()))
+    put_header(mut out, "downlink", css.num_text(h.downlink()))
+    put_header(mut out, "ect", h.network_kind())
+    for a in agent { out.push(a.clone()) }
+    put_header(mut out, "sec-ch-prefers-color-scheme", if h.o.dark { "dark" } else { "light" })
+    put_header(mut out, "sec-ch-prefers-reduced-motion", if h.o.reduced_motion { "reduce" } else { "no-preference" })
+    put_header(mut out, "sec-ch-prefers-reduced-transparency", if h.o.less_transparency { "reduce" } else { "no-preference" })
+    out
+}
+
 /// The high-entropy values, which scripts get from navigator.userAgentData and servers when they ask.
 priv fn high_hint_headers(hints: std.json.Value) -> Vec<net.Header> {
     let out: Vec<net.Header> = []

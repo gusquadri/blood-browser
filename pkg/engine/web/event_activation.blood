@@ -165,6 +165,7 @@ priv fn input_follow(mut rt: js.Runtime, url: str, source: base.NodeId, user: bo
         if !rt.host.doc.has_attr(source, base.atom.DOWNLOAD) && !(navigate_turn(mut rt, ask) ?? false) { return }
         // Navigation replaces the runtime. Never start it on a listener's stack.
         rt.host.events.navigation = .Some((base.own(url), .None))
+        rt.host.events.link_policy = link_policy(rt.host, source)
         rt.host.view.arrival = .Auto
         rt.host.view.initiator = rt.host.at
     }

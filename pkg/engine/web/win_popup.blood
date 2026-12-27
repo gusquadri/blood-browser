@@ -28,7 +28,7 @@ pub struct Top {
 }
 
 /// A page to open in a process of its own, for the embedder to do.
-pub struct Detached { pub window: u32 = 0, pub url: str, pub referrer: str = "", pub alone: bool = false }
+pub struct Detached { pub window: u32 = 0, pub url: str, pub referrer: str = "", pub policy: str = "", pub alone: bool = false }
 
 pub const MAX_WINDOWS: u64 = 20
 
@@ -201,8 +201,13 @@ priv fn read_features(text: str) -> Features {
 /// With `alone` clients don't hear who opened it either: a person did, with a key held.
 priv fn open_apart(mut h: Host, url: str, quiet: bool, name: str, alone: bool = false) {
     if is_script_url(url) { return }
-    let referrer = if quiet { "" } else { h.doc.url.clone() }
-    if h.tools.on { h.tools.popups.push(Detached { window: h.window_of(h.at), url: base.own(url), referrer, alone }); return }
+    if h.tools.on {
+        // Its server hears that a page asked, even when it doesn't hear which.
+        let policy = if quiet { "no-referrer" } else { h.view.referer_policy.clone() }
+        let detached = Detached { window: h.window_of(h.at), url: base.own(url), referrer: request_client(h, h.at), policy, alone }
+        h.tools.popups.push(move detached)
+        return
+    }
     if h.tops.len() >= MAX_WINDOWS { return }
     let size = h.view.size
     let c = open_top(mut h, false, name, size)
@@ -240,6 +245,14 @@ pub fn Window_open(mut rt: js.Runtime, url: str, target: str, features: str) -> 
     } else if !to.is_empty() && to != "about:blank" { send_to(mut rt.host, context, to) }
     hold_window(mut rt.host, context)
     peer_window(mut rt, context)?
+}
+
+/// What of this document's address the server behind link `n` may hear.
+priv fn link_policy(h: Host, n: base.NodeId) -> str {
+    let rel = lower(ha(h.doc, n, "rel"))
+    if has_word(rel, "noreferrer") { return "no-referrer" }
+    let rule = referrer_rule(h.doc, n)
+    if rule.is_empty() { h.view.referer_policy.clone() } else { rule }
 }
 
 /// Follow a link with a `target` to another window. False when it's for this one.

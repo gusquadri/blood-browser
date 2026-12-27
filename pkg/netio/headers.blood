@@ -175,7 +175,7 @@ pub fn request_headers(i: HeaderInput) -> Vec<net.Header> {
         let site = if i.page is .None { "none" } else { match i.rel { .Same => "same-origin", .SameSite => "same-site", .Cross => "cross-site" } }
         mine.push(net.Header { name: "sec-fetch-site", value: site })
         mine.push(net.Header { name: "sec-fetch-mode", value: fetch_mode(i.req.mode, i.req.dest) })
-        if i.req.dest == .Document { mine.push(net.Header { name: "sec-fetch-user", value: "?1" }) }
+        if i.req.dest is .Document | .Frame && (i.req.user ?? (i.req.dest == .Document)) { mine.push(net.Header { name: "sec-fetch-user", value: "?1" }) }
         mine.push(net.Header { name: "sec-fetch-dest", value: match i.req.worker { .Shared => "sharedworker", .Service => "serviceworker", _ => fetch_dest(i.req.dest) } })
         if claims && i.foreign { mine.push(net.Header { name: "sec-fetch-storage-access", value: "active" }) }
     }
@@ -231,6 +231,8 @@ priv fn chrome_rank(name: str, req: net.Request, nav: bool) -> u32 {
         return match name {
             "content-length" => 0
             "cache-control" | "pragma" => 1
+            // In the order of the list they come from.
+            "device-memory" | "sec-ch-device-memory" | "dpr" | "sec-ch-dpr" | "viewport-width" | "sec-ch-viewport-width" | "sec-ch-viewport-height" | "rtt" | "downlink" | "ect" => 5
             "sec-ch-ua" => 10
             "sec-ch-ua-mobile" => 11
             "sec-ch-ua-full-version" => 12
@@ -242,8 +244,9 @@ priv fn chrome_rank(name: str, req: net.Request, nav: bool) -> u32 {
             "sec-ch-ua-wow64" => 18
             "sec-ch-ua-full-version-list" => 19
             "sec-ch-ua-form-factors" => 20
-            "upgrade-insecure-requests" => 21
-            "content-type" => 22
+            "sec-ch-prefers-color-scheme" | "sec-ch-prefers-reduced-motion" | "sec-ch-prefers-reduced-transparency" => 21
+            "upgrade-insecure-requests" => 23
+            "content-type" => 24
             "user-agent" => 30
             "origin" => 31
             "accept" => 32
@@ -298,13 +301,28 @@ priv fn in_chrome_order(mut out: Vec<net.Header>, req: net.Request, nav: bool) {
     let asked = out.any({ h => h.name == "sec-ch-ua-full-version-list" })
     let ranked: Vec<(u32, u64, net.Header)> = []
     let first = req.dest is .Script | .Font | .Style | .Image && has_header(out, "origin")
+    let many = has_header(out, "rtt") || has_header(out, "downlink")
     for i in 0..out.len() {
-        let rank = chrome_rank(out[i].name, req, nav)
+        let rank = chrome_rank(out[i].name, req, nav) * 10
         // The hints that a server has to ask for move others back.
         if asked && !nav {
             match out[i].name {
-                "user-agent" | "content-type" => rank = 55
-                "sec-ch-ua-platform" => if first { rank = 8 }
+                "downlink" => rank = if has_header(req.headers, "content-type") { 546 } else { 79 }
+                "sec-ch-ua-platform" => if first { rank = 80 }
+                "viewport-width" => rank = 110
+                "device-memory" => rank = 120
+                "sec-ch-dpr" => rank = 415
+                "sec-ch-prefers-reduced-transparency" => rank = 535
+                "sec-ch-viewport-width" => rank = 541
+                "sec-ch-viewport-height" => rank = 547
+                "ect" => rank = 548
+                "sec-ch-device-memory" => rank = 549
+                "sec-ch-prefers-reduced-motion" => rank = 550
+                "dpr" => rank = 551
+                "sec-ch-prefers-color-scheme" => rank = 552
+                "user-agent" => rank = 555
+                "content-type" => rank = if many { 545 } else { 556 }
+                "rtt" => rank = 557
                 _ => {}
             }
         }
@@ -329,7 +347,7 @@ priv fn add_header(mut out: Vec<net.Header>, h: net.Header, client: bool = false
 pub fn push_title(mut out: std.bytes.Bytes, name: str) {
     if name == "dnt" { out.push_str("DNT"); return }
     // Chrome's own spelling of these, unlike `Sec-Fetch-Site`.
-    if is_hint(name) { out.push_str(name); return }
+    if name.starts_with("sec-ch-") || name is "device-memory" | "dpr" | "viewport-width" | "rtt" | "downlink" | "ect" { out.push_str(name); return }
     let up = true
     for i in 0..name.len() {
         let c = name.byte(i)

@@ -199,7 +199,9 @@ pub fn Host.navigate(mut h: Host, url: str, referrer: str, frame_blob: bool = fa
         return
     }
     let dest: net.Dest = if h.view.parent == NO_SLOT { .Document } else { .Frame }
-    let _ = h.request(net.Request { url: base.own(url), dest, mode: .Navigate, stream: true, referrer: base.own(referrer) }, .Document, frame_blob)
+    // Without a page behind it, a person or a client asked.
+    let user: Option<bool> = if referrer.is_empty() { .None } else { .Some(user_active(h)) }
+    let _ = h.request(net.Request { url: base.own(url), dest, mode: .Navigate, stream: true, referrer: base.own(referrer), user }, .Document, frame_blob)
 }
 
 /// Make the current document from text that needs no request.

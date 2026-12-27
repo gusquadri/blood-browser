@@ -287,13 +287,33 @@ pub fn Page.close_heap(mut p: Page, h: Heap) {
     p.host.enter(h.back)
 }
 
-/// Where a script asked the document `doc` to go, and forget it. A `<meta>` refresh waits its time.
-pub fn Page.take_refresh(mut p: Page, doc: u32) -> Option<(f64, str)> {
+/// Where a script asked the document `doc` to go, as the request to make, and forget it. A `<meta>` refresh waits its time.
+pub fn Page.take_refresh(mut p: Page, doc: u32) -> Option<(f64, net.Request)> {
     let back = p.host.at
     p.host.enter(doc)
     let r = std.mem.replace(mut p.host.view.refresh, Option<(f64, str)>.None)
+    let out: Option<(f64, net.Request)> = .None
+    if r is .Some(to) { out = .Some((to.0, sent_request(p.host, to.1))) }
     p.host.enter(back)
-    r
+    out
+}
+
+/// The request for `url`, where the current document is sent: whom its server hears of.
+priv fn sent_request(h: Host, url: str) -> net.Request {
+    let req = net.Request { url: base.own(url), dest: .Document, mode: .Navigate, stream: true }
+    if h.view.arrival is .Traverse {
+        // As it was asked for the first time: by a page, or by whoever uses the browser.
+        req.referrer = h.view.back_from.clone()
+        if !req.referrer.is_empty() { req.user = .Some(false) }
+        return req
+    }
+    let by = h.view.initiator
+    let who = if h.view.arrival is .Auto && by != NO_SLOT && by < h.documents() { by } else { h.at }
+    req.referrer = request_client(h, who)
+    req.referer_policy = frame_view(h, who).referer_policy.clone()
+    req.user = .Some(user_active(h))
+    if h.view.arrival is .Reload { req.cache = .NoCache }
+    req
 }
 
 /// A child-frame navigation has committed. Keep the existing request id:

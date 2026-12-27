@@ -1,0 +1,26 @@
+/// Whom a server hears of when a page is sent on its way.
+namespace web
+
+test "the request for where a page goes says who sent it" {
+    let p = Page.open(net.Handle.offline()?, PageOptions { scripts: true, visuals: false })
+    defer p.close()
+    let _ = p.set_content("<a id=quiet rel='noopener noreferrer' href=/x></a><a id=own referrerpolicy=origin href=/x></a><a id=plain href=/x></a>", "https://a.test/p?q")
+    p.wait(.Load, 2000)?
+    p.host.view.referer_policy = "same-origin"
+    p.host.view.arrival = .Auto
+    let sent = sent_request(p.host, "https://b.test/")
+    assert sent.referrer == "https://a.test/p?q" && sent.referer_policy == "same-origin" && sent.user == .Some(false)
+    p.host.html_api.activated = now()
+    p.host.view.arrival = .Reload
+    let again = sent_request(p.host, "https://a.test/p?q")
+    assert again.user == .Some(true) && again.cache is .NoCache
+    // Steps of the history are asked for as the first time, whoever goes there now.
+    p.host.view.arrival = .Traverse
+    assert sent_request(p.host, "https://a.test/").user.is_none()
+    p.host.view.back_from = "https://c.test/"
+    let back = sent_request(p.host, "https://a.test/")
+    assert back.referrer == "https://c.test/" && back.user == .Some(false)
+    let links: Vec<str> = []
+    for id in ["quiet", "own", "plain"] { links.push(link_policy(p.host, p.host.doc.by_id(p.host.doc.root, p.host.doc.atoms.intern(id)))) }
+    assert links == ["no-referrer", "origin", "same-origin"]
+}

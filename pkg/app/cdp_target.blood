@@ -30,11 +30,12 @@ priv fn target_info(f: Front, t: u32, kind: SessKind) -> str {
 priv fn browser_info(f: Front) -> str { "{\"targetId\":\"${f.browser_id}\",\"type\":\"browser\",\"title\":\"\",\"url\":\"\",\"attached\":true,\"canAccessOpener\":false}" }
 
 /// Start a page. `None` when its process can't be started.
-priv fn open_target(mut f: Front, ctx: str, url: str, opener: str) -> Option<u32> needs { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sys } {
-    start_target(mut f,ctx,url,opener,AddonStart {})
+/// `referrer`: the address of the page that asked for it, sent as far as `policy` lets it.
+priv fn open_target(mut f: Front, ctx: str, url: str, opener: str, referrer: str = "", policy: str = "") -> Option<u32> needs { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sys } {
+    start_target(mut f,ctx,url,opener,AddonStart {},"",false,referrer,policy)
 }
 
-priv fn start_target(mut f:Front, ctx:str, url:str, opener:str, addon:AddonStart, inspected:str = "", standalone:bool = false) -> Option<u32> needs { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sys } {
+priv fn start_target(mut f:Front, ctx:str, url:str, opener:str, addon:AddonStart, inspected:str = "", standalone:bool = false, referrer:str = "", policy:str = "") -> Option<u32> needs { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sys } {
     let c = find_context(f, ctx) ?? return .None
     if f.cfg.tool_policy.enabled {
         let tabs:u64 = 0
@@ -78,6 +79,7 @@ priv fn start_target(mut f:Front, ctx:str, url:str, opener:str, addon:AddonStart
     if f.contexts[c].proxy != "" { page.proxy = f.contexts[c].proxy.clone(); page.no_proxy = f.contexts[c].no_proxy.clone() }
     if page.user_agent == "" { page.user_agent = CDP_AGENT }
     let extra = if f.targets[t].dormant { ",\"blankSince\":${std.perf.now_ns()}" } else { "" }
+    if referrer != "" { extra.push(",\"referrer\":${q(referrer)},\"policy\":${q(policy)}") }
     if addon.id != "" {
         page.files = false
         extra = ",\"extensionId\":${q(addon.id)},\"background\":${addon.background},\"module\":${addon.module},\"source\":${q(addon.source)}"
@@ -234,7 +236,7 @@ priv fn page_control(mut f: Front, t: u64, body: [u8]) needs { std.sys.Host, std
         "popup" => {
             let id = f.contexts[ctx].id.clone()
             let opener = if j_bool(v, "alone", false) { "" } else { f.targets[t].id.clone() }
-            let _ = open_target(mut f, id, j_str(v, "url"), opener)
+            let _ = open_target(mut f, id, j_str(v, "url"), opener, j_str(v, "referrer"), j_str(v, "policy"))
         }
         "worker" => worker_came(mut f, t.to_u32(), v)
         "worker_info" => if find_worker(f, j_str(v, "id")) is .Some(w) { worker_moved(mut f, w, j_str(v, "url")) }

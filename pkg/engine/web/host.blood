@@ -172,6 +172,8 @@ pub struct View {
     pub referrer: str = ""
     pub stopped: bool = false
     pub referer_policy: str = ""
+    /// The referrer that the step of the history came with, which this document leaves for.
+    back_from: str = ""
     /// Index of the document that has this one in a frame, and the frame's element there.
     pub parent: u32 = NO_SLOT
     pub owner: base.NodeId = base.NO_NODE

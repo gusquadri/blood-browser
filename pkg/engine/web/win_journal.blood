@@ -35,6 +35,8 @@ pub struct Showing {
     scroll: base.Point = base.Point { x: 0.0, y: 0.0 }
     /// Of the document, as last told by `name_page`.
     title: str = ""
+    /// The referrer of the document; "" when no page sent the window there.
+    from: str = ""
     /// User-entered state for non-sensitive controls, saved before a document leaves.
     form: Vec<FormState> = []
 }
@@ -316,10 +318,10 @@ priv fn journal_address(mut h: Host, doc: u32, url: str) {
 priv fn journal_write(mut h: Host, url: str, state: Option<WireGraph>, replace: bool) {
     let doc = h.at
     let context = context_of(h, doc)
-    let e = Showing { context, url: base.own(url), doc, manual: h.view.manual_scroll }
+    let e = Showing { context, url: base.own(url), doc, manual: h.view.manual_scroll, from: h.view.referrer.clone() }
     if state is .Some(g) { e.has_state = true; e.state = g.clone() }
     let j = take_journal(mut h, doc)
-    if j.entry(context, j.at).is_none() { j.first.push(Showing { context, url: h.doc.url.clone(), doc }) }
+    if j.entry(context, j.at).is_none() { j.first.push(Showing { context, url: h.doc.url.clone(), doc, from: h.view.referrer.clone() }) }
     if replace { j.set_entry(move e) } else { j.push_entry(move e) }
     put_journal(mut h, doc, move j)
 }
@@ -463,11 +465,13 @@ priv fn journal_scroll(mut h: Host) {
     let context = context_of(h, h.at)
     let p = h.view.scroll
     let manual = h.view.manual_scroll
+    let from = h.view.referrer.clone()
     let j = take_journal(mut h, h.at)
-    if j.entry(context, j.at) is .Some(e) && e.url == h.doc.url && e.doc == h.at && (e.scroll != p || e.manual != manual) {
+    if j.entry(context, j.at) is .Some(e) && e.url == h.doc.url && e.doc == h.at && (e.scroll != p || e.manual != manual || e.from != from) {
         let now = e.to_owned()
         now.scroll = p
         now.manual = manual
+        now.from = from.clone()
         j.set_entry(move now)
     }
     put_journal(mut h, h.at, move j)
@@ -505,6 +509,7 @@ priv fn arrive_at(mut p: Page, doc: u32, e: Showing) {
     } else {
         p.host.view.refresh = .Some((0.0, e.url.clone()))
         p.host.view.arrival = .Traverse
+        p.host.view.back_from = e.from.clone()
     }
     p.host.enter(back)
 }

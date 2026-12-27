@@ -102,6 +102,9 @@ pub struct Cdp {
     /// `Page.close` was answered; the page goes after its handlers.
     closing: bool = false
     first_url: str = ""
+    /// The page that opened this one, and its Referrer-Policy.
+    first_from: str = ""
+    first_policy: str = ""
     told_url: str = ""
     told_title: str = ""
     /// What the emulation commands set.
@@ -113,6 +116,8 @@ pub struct Cdp {
     transparent: bool = false
     /// The request a form or link makes, while `navigate` starts it.
     form: Option<net.Request> = .None
+    /// The same for whatever the page itself asks for: whom the server hears of.
+    sent: Option<net.Request> = .None
     bindings: Vec<BindingRec> = []
     target_insecure: bool = false
     parkable: bool = false
@@ -353,7 +358,7 @@ priv fn cdp_page(move io: net.Handle, open: std.json.Value, config: CdpPageConfi
     page.host.io.tap.mode = .Watch
     let c = Cdp {
         id: j_str(open, "id"), ctx: j_str(open, "context"), config: config.clone(), objects: Map.new(), functions: Map.new()
-        net: NetLog { reqs: Map.new() }, streams: Map.new(), cover: Coverage { used: Set.new() }, trace: Trace { events: std.bytes.Bytes.new(), before: Map.new() }, tx: std.bytes.Bytes.new(), rng: seed, first_url: j_str(open, "url")
+        net: NetLog { reqs: Map.new() }, streams: Map.new(), cover: Coverage { used: Set.new() }, trace: Trace { events: std.bytes.Bytes.new(), before: Map.new() }, tx: std.bytes.Bytes.new(), rng: seed, first_url: j_str(open, "url"), first_from: j_str(open, "referrer"), first_policy: j_str(open, "policy")
     }
     assume_identity(mut c, mut page)
     let cookies = cookies_of(j_at(open, "cookies"))
@@ -713,7 +718,12 @@ priv fn front_says(mut c: Cdp, mut p: web.Page, session: u32, v: std.json.Value)
             c.early = false
             if c.lands { land(mut c, p) }
             let url = std.mem.take(mut c.first_url)
-            if url != "" && url != "about:blank" { let _ = try navigate(mut c, mut p, 0, url, "", 0, 0) }
+            if url != "" && url != "about:blank" {
+                let from = std.mem.take(mut c.first_from)
+                if from != "" { c.sent = .Some(net.Request { url: url.clone(), referer_policy: c.first_policy.clone(), user: .Some(true) }) }
+                let _ = try navigate(mut c, mut p, 0, url, from, 0, 0)
+                c.sent = .None
+            }
         }
         "cookies" => {
             p.load_cookies(cookies_of(j_at(v, "list")))

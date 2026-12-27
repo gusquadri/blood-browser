@@ -98,19 +98,23 @@ pub fn Navigator_connection(mut rt: js.Runtime) -> js.Value { win_object(mut rt,
 pub fn NetworkInformation_type() -> str { "unknown" }
 /// Megabits per second, at most 10: more would tell connections apart. The network isn't measured, so
 /// without an emulated one it's taken for a good one.
-pub fn NetworkInformation_downlink(rt: js.Runtime) -> f64 {
-    let down = rt.host.tools.net_down
+pub fn NetworkInformation_downlink(rt: js.Runtime) -> f64 { rt.host.downlink() }
+/// Megabits a second, as pages and servers hear it.
+pub fn Host.downlink(h: Host) -> f64 {
+    let down = h.tools.net_down
     if down <= 0.0 { return 10.0 }
     std.f64.min(10.0, std.f64.round(down * 8.0 / 1_000_000.0 / 0.05) * 0.05)
 }
-pub fn NetworkInformation_rtt(rt: js.Runtime) -> f64 {
-    let delay = rt.host.tools.net_delay
+pub fn NetworkInformation_rtt(rt: js.Runtime) -> f64 { rt.host.round_trip() }
+pub fn Host.round_trip(h: Host) -> f64 {
+    let delay = h.tools.net_delay
     if delay <= 0.0 { 50.0 } else { std.f64.min(3000.0, std.f64.round(delay / 50.0) * 50.0) }
 }
+pub fn NetworkInformation_effective_type(rt: js.Runtime) -> str { rt.host.network_kind() }
 /// By the limits of the Network Information API.
-pub fn NetworkInformation_effective_type(rt: js.Runtime) -> str {
-    let delay = rt.host.tools.net_delay
-    let kbit = if rt.host.tools.net_down <= 0.0 { 1.0e9 } else { rt.host.tools.net_down * 8.0 / 1000.0 }
+pub fn Host.network_kind(h: Host) -> str {
+    let delay = h.tools.net_delay
+    let kbit = if h.tools.net_down <= 0.0 { 1.0e9 } else { h.tools.net_down * 8.0 / 1000.0 }
     if delay >= 2010.0 || kbit < 50.0 { "slow-2g" } else if delay >= 1420.0 || kbit < 70.0 { "2g" } else if delay >= 272.0 || kbit < 700.0 { "3g" } else { "4g" }
 }
 pub fn NetworkInformation_save_data() -> bool { false }

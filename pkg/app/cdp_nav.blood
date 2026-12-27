@@ -40,6 +40,7 @@ priv fn navigate(mut c: Cdp, mut p: web.Page, frame: u32, url: str, referrer: st
         c.start_loading(frame)
         let req = net.Request { url: target, dest: .Frame, mode: .Navigate, stream: true, referrer: if referrer == "" { c.frames[c.frames[frame].parent].url.clone() } else { base.own(referrer) } }
         if cmd != 0 && referrer != "" { req.referer_policy = "unsafe-url" }
+        if c.sent is .Some(s) { sent_by_page(mut req, s) }
         if c.form is .Some(f) {
             req.method = f.method.clone()
             req.headers = f.headers.clone()
@@ -129,10 +130,18 @@ priv fn navigate(mut c: Cdp, mut p: web.Page, frame: u32, url: str, referrer: st
         take_body(mut req, f)
     }
     req.cache = c.net.reload
+    if c.sent is .Some(s) { sent_by_page(mut req, s) }
+    p.host.io.send(.SetHints(page_hints(p.host)))
     let start_ns = std.perf.now_ns()
     let id = p.host.start_control_navigation(move req)
     c.nav = .Some(Nav { req: id.raw, frame, url: target, referrer: base.own(referrer), loader, session, cmd, start_ns })
     .None
+}
+
+priv fn sent_by_page(mut req: net.Request, by: net.Request) {
+    req.user = by.user
+    req.referer_policy = by.referer_policy.clone()
+    if !(by.cache is .Default) { req.cache = by.cache }
 }
 
 /// The old documents of the page go; `loader` names the new one.
@@ -230,6 +239,8 @@ priv fn nav_head(mut c: Cdp, mut p: web.Page, head: net.Head) {
     c.parkable = get && head.status == 200 && (nav.url.starts_with("https://") || nav.url.starts_with("http://"))
     p.host.view.phase = .Requested
     p.host.view.referrer = nav.referrer.clone()
+    // Under a policy of its own the page hears no more of where it was asked from than its server.
+    if c.net.reqs.get_view(nav.req) is .Some(rec) && !(rec.req.referer_policy is "" | "unsafe-url") { p.host.view.referrer = net.inspector_referer(rec.req) }
     p.host.doc.url = nav.url.clone()
     p.host.commit_control_navigation(nav.req)
     p.host.timing_control_navigation(nav.req, net.Request { url: nav.url.clone(), dest: .Document, mode: .Navigate }, nav.start_ns)
@@ -446,7 +457,7 @@ priv fn page_wishes(mut c: Cdp, mut p: web.Page) {
     while i < p.host.tools.popups.len() {
         if p.host.tools.popups[i].window != c.window { i += 1; continue }
         let u = p.host.tools.popups.remove(i) catch { NotFound {} => break }
-        c.tell_front("{\"op\":\"popup\",\"url\":${q(u.url)},\"referrer\":${q(u.referrer)},\"alone\":${u.alone}}")
+        c.tell_front("{\"op\":\"popup\",\"url\":${q(u.url)},\"referrer\":${q(u.referrer)},\"policy\":${q(u.policy)},\"alone\":${u.alone}}")
     }
     if p.host.tools.closing == .Some(c.window) {
         p.host.tools.closing = .None
@@ -466,19 +477,24 @@ priv fn page_wishes(mut c: Cdp, mut p: web.Page) {
             // committed URL: sync_phases would see a spurious history change.
             let repeat = url == c.frames[i].url
             c.form = .Some(req.clone())
+            c.sent = .Some(req.clone())
             let from = req.referrer.clone()
             let _ = try navigate(mut c, mut p, i.to_u32(), url, from, 0, 0, repeat)
             c.form = .None
+            c.sent = .None
             continue
         }
         if p.take_refresh(c.frames[i].doc) is .Some(r) { c.frames[i].go = .Some((web.deadline_in((r.0 * 1000.0).to_u64()), r.1.clone())) }
         if c.frames[i].go is .Some(g) && std.perf.now_ns() >= g.0 {
-            let url = g.1.clone()
+            let req = g.1.clone()
             c.frames[i].go = .None
             if i == 0 && c.nav is .Some(active) && active.cmd != 0 { continue }
-            let from = c.frames[i].url.clone()
-            let repeat = url == from
+            let url = req.url.clone()
+            let from = req.referrer.clone()
+            let repeat = url == c.frames[i].url
+            c.sent = .Some(move req)
             let _ = try navigate(mut c, mut p, i.to_u32(), url, from, 0, 0, repeat)
+            c.sent = .None
         }
     }
 }
@@ -489,7 +505,12 @@ priv fn history_to(mut c: Cdp, mut p: web.Page, n: u64) fails { CdpError } {
     if n == at { return }
     p.host.travel(c.window, n.to_i64() - at.to_i64())
     p.make_journeys()
-    if p.take_refresh(p.top) is .Some(r) { let _ = navigate(mut c, mut p, 0, r.1, "", 0, 0)? }
+    if p.take_refresh(p.top) is .Some(r) {
+        c.sent = .Some(r.1.clone())
+        let went = try navigate(mut c, mut p, 0, r.1.url, r.1.referrer, 0, 0)
+        c.sent = .None
+        let _ = went?
+    }
 }
 
 priv fn redirect_status(code: u16) -> bool { code is 301 | 302 | 303 | 307 | 308 }
@@ -506,6 +527,8 @@ priv fn take_body(mut to: net.Request, from: net.Request) {
 
 priv fn redirect_upload(mut next: net.Request, old: net.Request, status: u16) {
     next.cache = old.cache
+    next.user = old.user
+    if old.referer_policy != "unsafe-url" { next.referer_policy = old.referer_policy.clone() }
     // A redirect may drop the body without changing who submitted it.
     next.chain.secure_context = old.chain.secure_context
     next.chain.form_submission = old.chain.form_submission

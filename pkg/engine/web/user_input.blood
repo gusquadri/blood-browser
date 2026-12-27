@@ -97,6 +97,9 @@ pub fn user_resized(mut rt: js.Runtime) {
     // The next frame has nothing more to say of this size.
     if rt.host.cssom.frames.remove(doc) is .Some(f) { rt.host.cssom.frames.insert(doc, FrameWork { size, media: f.media, fresh: true }) }
     let _ = fire_event(mut rt, WINDOW, "resize", false, false, false)
+    settle(mut rt)
+    // Both belong to one frame, and the next one can be a while off after a costly one.
+    media_events(mut rt)
 }
 /// The window went out of sight or came back. The focus moves first: what has it hears of that as the window does.
 pub fn user_shown(mut rt: js.Runtime, shown: bool) {
@@ -541,9 +544,10 @@ pub fn Page.take_navigation(mut p: Page, doc: u32) -> Option<net.Request> {
     let from = p.host.doc.url.clone()
     p.host.enter(back)
     if ix == NO_SLOT || ix >= p.runtimes.len_linear() { return .None }
+    let referer_policy = std.mem.take(mut p.runtimes[ix].host.events.link_policy)
     let nav = std.mem.replace(mut p.runtimes[ix].host.events.navigation, .None)
     let .Some(pair) = nav else { return .None }
-    let req = net.Request { url: pair.0.clone(), dest: .Document, mode: .Navigate, stream: true, referrer: from }
+    let req = net.Request { url: pair.0.clone(), dest: .Document, mode: .Navigate, stream: true, referrer: from, referer_policy, user: .Some(user_active(p.host)) }
     if pair.1 is .Some(post) {
         req.method = "POST"
         req.headers.push(net.Header { name: "Content-Type", value: "application/x-www-form-urlencoded" })

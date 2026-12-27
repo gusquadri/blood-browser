@@ -36,7 +36,7 @@ priv struct FrameRec {
     /// The registration of a service worker.
     service: u32 = NONE_IX
     /// Where it goes next, and when.
-    go: Option<(u64, str)> = .None
+    go: Option<(u64, net.Request)> = .None
 }
 
 /// A service worker that ended with the page it ran beside, while its registration goes on. For clients it's still

@@ -278,6 +278,26 @@ test "hints that a server asked for move other headers" {
     assert order(claimed(font, "https://a.test", false, more)).starts_with("origin ua-platform ua-full-version-list ua ")
 }
 
+test "hints beyond those of the browser's name have places of their own" {
+    let more: Vec<Header> = []
+    for name in ["rtt", "downlink", "sec-ch-ua-arch", "sec-ch-ua-platform-version", "sec-ch-ua-full-version-list", "sec-ch-prefers-color-scheme"] { more.push(Header { name: name.clone(), value: "1" }) }
+    let page = Request { url: "https://a.test/p", dest: .Document, mode: .Navigate }
+    assert order(claimed(page, "", false, more)).starts_with("rtt downlink ua ua-mobile ua-arch ua-platform ua-platform-version ua-full-version-list sec-ch-prefers-color-scheme upgrade-insecure-requests user-agent ")
+    let get = Request { url: "https://a.test/p", dest: .Fetch, mode: .Cors }
+    assert order(claimed(get, "", false, more)).starts_with("downlink ua-full-version-list ua-platform ua ua-mobile ua-arch sec-ch-prefers-color-scheme user-agent rtt ua-platform-version accept ")
+    let post = Request { url: "https://a.test/p", method: "POST", dest: .Fetch, mode: .Cors, body: [1], headers: [Header { name: "content-type", value: "text/plain" }] }
+    assert order(claimed(post, "https://a.test", false, more)).contains(" ua-arch content-type downlink sec-ch-prefers-color-scheme user-agent rtt ua-platform-version accept ")
+}
+
+test "servers hear whether a person had a part in a navigation" {
+    assert gesture(.Document, .None) == "?1" && gesture(.Document, .Some(false)) == ""
+    assert gesture(.Frame, .None) == "" && gesture(.Frame, .Some(true)) == "?1"
+}
+
+priv fn gesture(dest: Dest, user: Option<bool>) -> str {
+    header_all(claimed(Request { url: "https://a.test/p", dest, mode: .Navigate, user }), "sec-fetch-user")
+}
+
 priv fn asks(urgency: Option<u8>, dest: Dest) -> str {
     header_all(claimed(Request { url: "https://a.test/p", dest, urgency }), "priority")
 }
