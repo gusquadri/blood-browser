@@ -89,16 +89,21 @@ priv struct Half {
     priv key: [u8; 32]
     priv iv: [u8; 12]
     priv seq: u64
+    /// TLS 1.2 AES-CBC with HMAC-SHA1 (RFC 5246 6.2.3.2): the MAC key, and what the IVs are made from.
+    priv cbc: bool
+    priv mac: [u8; 20]
+    priv salt: [u8; 32]
 }
 
 priv fn half_off() -> Half {
-    Half { on: false, v13: false, alg: .Aes128Gcm, gcm: std.crypto.Wipe.wipe_blank(), key: [0; 32], iv: [0; 12], seq: 0 }
+    Half { on: false, v13: false, alg: .Aes128Gcm, gcm: std.crypto.Wipe.wipe_blank(), key: [0; 32], iv: [0; 12], seq: 0, cbc: false, mac: [0; 20], salt: [0; 32] }
 }
 
 /// Install a key. `iv` is 12 bytes, or the 4 fixed ones of TLS 1.2 AES-GCM (RFC 5288 3).
 priv fn half_set(mut h: Half, alg: tls.AeadAlg, v13: bool, key: [u8], iv: [u8]) {
     h.alg = alg
     h.v13 = v13
+    h.cbc = false
     h.seq = 0
     wipe(mut h.iv)
     for i in 0..std.num.min<u64>(iv.len, 12) { h.iv[i] = iv[i] }
@@ -107,6 +112,87 @@ priv fn half_set(mut h: Half, alg: tls.AeadAlg, v13: bool, key: [u8], iv: [u8]) 
         h.on = key.len == 32
     } else {
         h.on = (try h.gcm.init_in_place(key)).is_ok()
+    }
+}
+
+priv fn half_set_cbc(mut h: Half, alg: tls.AeadAlg, key: [u8], mac: [u8], salt: [u8]) requires key.len <= 32 && mac.len == 20 && salt.len == 32 {
+    h.alg = alg
+    h.v13 = false
+    h.cbc = true
+    h.seq = 0
+    for i in 0..key.len { h.key[i] = key[i] }
+    for i in 0u64..20u64 { h.mac[i] = mac[i] }
+    for i in 0u64..32u64 { h.salt[i] = salt[i] }
+    h.on = true
+}
+
+/// HMAC-SHA1 over the header and `data`. `rest` is hashed afterwards for nothing: the time then
+/// follows the length of the record, not of what its padding left over (Lucky Thirteen).
+priv fn mac_sha1(key: [u8; 20], header: [u8; 13], data: [u8], rest: [u8], mut out: [u8; 20]) {
+    let pad: [u8; 64] = [0x36; 64]
+    for i in 0u64..20u64 { pad[i] ^= key[i] }
+    let inner = std.crypto.Sha1.new()
+    inner.update(pad)
+    inner.update(header)
+    inner.update(data)
+    inner.finish_into(mut out)
+    inner.update(rest)
+    inner.wipe()
+    for i in 0u64..64u64 { pad[i] ^= 0x36 ^ 0x5c }
+    let outer = std.crypto.Sha1.new()
+    outer.update(pad)
+    outer.update(out)
+    outer.finish_into_wipe(mut out)
+    wipe(mut pad)
+}
+
+/// Open the body of a CBC record. A bad MAC and bad padding are one failure, found in the same time.
+priv fn cbc_open(h: Half, kind: u8, body: [u8], mut out: std.bytes.Bytes) -> bool {
+    // An IV, and at least a MAC and one byte of padding.
+    if body.len < 48 || body.len % 16 != 0 { return false }
+    let plain = (try webcrypto.cbc_raw(h.key[0..h.alg.key_len()], body[0..16], body[16..body.len], false)).ok() ?? return false
+    let total = plain.len()
+    let pad = plain[total - 1].to_u64()
+    // All ones when the padding fits next to the MAC.
+    let fits = 0u64.wrapping_sub((pad + 21).wrapping_sub(total + 1) >> 63)
+    let bad: u64 = 0
+    for i in 0..std.num.min<u64>(256, total) {
+        let within = 0u64.wrapping_sub(i.wrapping_sub(pad + 1) >> 63)
+        bad |= (plain[total - 1 - i].to_u64() ^ pad) & within
+    }
+    let good = fits & std.crypto.ct_mask_u64(std.crypto.ct_is_zero_u64(bad))
+    let n = total - 21 - (pad & good)
+    let mac: [u8; 20] = [0; 20]
+    mac_sha1(h.mac, aad12(h.seq, kind, n), plain.view_of()[0..n], plain.view_of()[n + 20..total], mut mac)
+    let same = std.crypto.ct_eq(mac, plain.view_of()[n..n + 20])
+    let ok = if same { good != 0 } else { false }
+    if ok { out.push_bytes(plain.view_of()[0..n]) }
+    std.crypto.Wipe.wipe_in_place(mut plain)
+    ok
+}
+
+/// Append the body of a CBC record: a fresh IV, then the content, its MAC and padding, encrypted.
+priv fn cbc_seal(h: Half, kind: u8, plain: [u8], mut out: std.bytes.Bytes) -> bool {
+    let count: [u8; 8] = [0; 8]
+    for i in 0u64..8u64 { count[i] = ((h.seq >> (56 - 8 * i)) & 0xff).to_u8() }
+    let iv: [u8; 32] = [0; 32]
+    tls.hmac_into(.Sha256, h.salt, count, mut iv)
+    let mac: [u8; 20] = [0; 20]
+    mac_sha1(h.mac, aad12(h.seq, kind, plain.len), plain, "", mut mac)
+    let all = std.bytes.Bytes.with_capacity(plain.len + 36)
+    all.push_bytes(plain)
+    all.push_bytes(mac)
+    let pad = 15 - all.len() % 16
+    for _ in 0..pad + 1 { all.push_byte(pad.to_u8()) }
+    let sealed = try webcrypto.cbc_raw(h.key[0..h.alg.key_len()], iv[0..16], all.view_of(), true)
+    all.zeroize()
+    match sealed {
+        .Ok(body) => {
+            out.push_bytes(iv[0..16])
+            out.push_bytes(body.view_of())
+            true
+        }
+        .Err(_) => false
     }
 }
 
@@ -127,6 +213,8 @@ priv fn half_wipe(mut h: Half) {
     h.gcm.wipe()
     wipe(mut h.key)
     wipe(mut h.iv)
+    wipe(mut h.mac)
+    wipe(mut h.salt)
 }
 
 /// TLS 1.3 key update (RFC 8446 7.2).
@@ -183,6 +271,8 @@ priv fn half_open(mut h: Half, rec: [u8], mut out: std.bytes.Bytes) -> u8 fails 
     let kind = rec[0]
     let ok = if body.len < 16 {
         false
+    } else if h.cbc {
+        cbc_open(h, kind, body, mut out)
     } else if h.v13 {
         aead_open(h, nonce_of(h), rec[0..HEADER], body, mut out)
     } else if h.alg is .ChaCha20Poly1305 {
@@ -224,6 +314,15 @@ priv fn half_open(mut h: Half, rec: [u8], mut out: std.bytes.Bytes) -> u8 fails 
 priv fn half_seal(mut h: Half, kind: u8, plain: [u8], mut out: std.bytes.Bytes) {
     // A key that was wiped or has run out sends nothing: silence is safe, a repeated nonce isn't.
     if !h.on || h.seq >= RECORD_LIMIT || plain.len > MAX_PLAIN { return }
+    if h.cbc {
+        let mark = out.len()
+        // The IV, then content, MAC and padding in whole blocks.
+        let n = 16 + (plain.len + 20) / 16 * 16 + 16
+        out.push_bytes([kind, 3, 3, ((n >> 8) & 0xff).to_u8(), (n & 0xff).to_u8()])
+        if !cbc_seal(h, kind, plain, mut out) { out.truncate(mark) }
+        h.seq += 1
+        return
+    }
     let explicit: u64 = if h.v13 || h.alg is .ChaCha20Poly1305 { 0 } else { 8 }
     let n = explicit + plain.len + 16 + (if h.v13 { 1 } else { 0 })
     let mark = out.len()

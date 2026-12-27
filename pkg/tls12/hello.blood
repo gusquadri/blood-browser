@@ -26,10 +26,19 @@ priv fn scalar384(seed: [u8; 32]) -> [u8; 48] {
     k
 }
 
-/// Append our public key for `group`.
+/// Our public key for `group`.
 priv fn push_share(seed: [u8; 32], group: u16, mut out: std.bytes.Bytes) {
     if group == G_X25519 {
         let k = expand(seed, "x25519")
+        out.push_bytes(std.crypto.x25519_public(k))
+        wipe(mut k)
+    } else if group == G_HYBRID {
+        let d = expand(seed, "mlkem d")
+        let kem = kem_key(d)
+        out.push_bytes(kem.public.view_of())
+        for i in 0u64..3u64 { wipe_poly(mut kem.s[i]) }
+        wipe(mut d)
+        let k = expand(seed, "x25519 hybrid")
         out.push_bytes(std.crypto.x25519_public(k))
         wipe(mut k)
     } else if group == G_P256 {
@@ -43,21 +52,40 @@ priv fn push_share(seed: [u8; 32], group: u16, mut out: std.bytes.Bytes) {
     }
 }
 
+/// The X25519 secret of the key named `label`, into `out`. False when the peer's key is no good.
+priv fn agree_x25519(seed: [u8; 32], label: str, peer: [u8], mut out: [u8]) -> bool requires out.len == 32 && peer.len == 32 {
+    let k = expand(seed, label)
+    let ok = try {
+        let s = std.crypto.x25519_shared(k, tls.array32(peer))?
+        for i in 0u64..32u64 { out[i] = s[i] }
+        wipe(mut s)
+        true
+    } catch { std.crypto.X25519Error.LowOrderPoint => false }
+    wipe(mut k)
+    ok
+}
+
 /// The (EC)DHE secret with the server's public key. Answers its length.
-priv fn agree(seed: [u8; 32], group: u16, peer: [u8], mut out: [u8; 48]) -> u64 fails { Error } {
-    let want: u64 = if group == G_X25519 { 32 } else if group == G_P256 { 65 } else if group == G_P384 { 97 } else { 0 }
+priv fn agree(seed: [u8; 32], group: u16, peer: [u8], mut out: [u8; 64]) -> u64 fails { Error } {
+    let want: u64 = match group {
+        0x001d => 32
+        0x0017 => 65
+        0x0018 => 97
+        0x11ec => 1120
+        _ => 0
+    }
     let ok = if want == 0 || peer.len != want {
         false
     } else if group == G_X25519 {
-        let k = expand(seed, "x25519")
-        let ok = try {
-            let s = std.crypto.x25519_shared(k, tls.array32(peer))?
-            for i in 0u64..32u64 { out[i] = s[i] }
-            wipe(mut s)
-            true
-        } catch { std.crypto.X25519Error.LowOrderPoint => false }
-        wipe(mut k)
-        ok
+        agree_x25519(seed, "x25519", peer, mut out[0..32])
+    } else if group == G_HYBRID {
+        // The ML-KEM secret first, then the X25519 one (draft-ietf-tls-ecdhe-mlkem 4).
+        let d = expand(seed, "mlkem d")
+        let z = expand(seed, "mlkem z")
+        kem_open(d, z, peer[0..KEM_SEALED], mut out[0..32])
+        wipe(mut d)
+        wipe(mut z)
+        agree_x25519(seed, "x25519 hybrid", peer[KEM_SEALED..want], mut out[32..64])
     } else if group == G_P256 {
         let k = scalar256(seed)
         let ok = try {
@@ -74,15 +102,21 @@ priv fn agree(seed: [u8; 32], group: u16, peer: [u8], mut out: [u8; 48]) -> u64 
         let k = scalar384(seed)
         let ok = try {
             let s = tls.p384_shared(k, peer)?
-            out = s.expose()
+            let b = s.expose()
             s.wipe()
+            for i in 0u64..48u64 { out[i] = b[i] }
+            wipe(mut b)
             true
         } catch { tls.BadKeyShare { .. } => false }
         wipe(mut k)
         ok
     }
     if !ok { fail broken(AL_ILLEGAL, "The server sent a key exchange value that isn't valid.") }
-    if group == G_P384 { 48 } else { 32 }
+    match group {
+        0x0018 => 48
+        0x11ec => 64
+        _ => 32
+    }
 }
 
 priv fn open_ext(mut out: std.bytes.Bytes, ty: u16) -> u64 {
@@ -90,12 +124,39 @@ priv fn open_ext(mut out: std.bytes.Bytes, ty: u16) -> u64 {
     open(mut out, 2)
 }
 
-/// Write a ClientHello to `wire` and to the transcript. A second one, after HelloRetryRequest,
-/// carries `cookie` and a share for `c.group`.
+/// A value nobody has assigned (RFC 8701), so that servers keep ignoring what they don't know.
+priv fn grease(b: u8) -> u16 { ((b & 0xf0) | 0x0a).to_u16() * 0x0101 }
+
+/// Every extension a hello can carry, but for the unassigned pair around them and pre_shared_key
+/// after them. Chrome shuffles these for each connection.
+priv const HELLO_EXTS: [u16; 17] = [0, 5, 10, 11, 13, 16, 18, 23, 27, 35, 43, 44, 45, 51, 17613, 0xfe0d, 0xff01]
+
+/// The order for this connection. A second hello repeats it.
+priv fn hello_order(seed: [u8; 32]) -> [u16; 17] {
+    let out = HELLO_EXTS
+    let dice: [u8; 64] = [0; 64]
+    tls.hkdf_expand(.Sha256, seed, "extension order", mut dice)
+    let i = out.len
+    while i > 1 {
+        i -= 1
+        let at = 2 * i
+        let j = std.bytes.load_u16_be(dice, at).to_u64() % (i + 1)
+        let kept = out[i]
+        out[i] = out[j]
+        out[j] = kept
+    }
+    out
+}
+
+/// Write a ClientHello to `wire` and to the transcript: the one Chrome sends, extension for
+/// extension. A second one, after HelloRetryRequest, carries `cookie` and a share for `c.group`.
 priv fn write_hello(mut c: Conn, cookie: [u8], mut wire: std.bytes.Bytes) {
     let with12 = !(c.versions is .Only13)
     let with13 = !(c.versions is .Only12)
-    let out = std.bytes.Bytes.with_capacity(512)
+    let odd = expand(c.seed, "grease")
+    // The two unassigned extensions must differ.
+    if odd[2] & 0xf0 == odd[3] & 0xf0 { odd[3] = odd[3] ^ 0x10 }
+    let out = std.bytes.Bytes.with_capacity(2048)
     out.push_byte(HS_CLIENT_HELLO)
     let body = open(mut out, 3)
     out.push_u16_be(0x0303)
@@ -103,6 +164,7 @@ priv fn write_hello(mut c: Conn, cookie: [u8], mut wire: std.bytes.Bytes) {
     out.push_byte(32)
     out.push_bytes(c.session_id)
     let suites = open(mut out, 2)
+    out.push_u16_be(grease(odd[0]))
     for i in 0u64..SUITES.len {
         let s = SUITES[i]
         if if s.v13 { with13 } else { with12 } { out.push_u16_be(s.code) }
@@ -111,80 +173,43 @@ priv fn write_hello(mut c: Conn, cookie: [u8], mut wire: std.bytes.Bytes) {
     out.push_byte(1)
     out.push_byte(0)
     let exts = open(mut out, 2)
-    if c.name is .Dns { name } {
-        let e = open_ext(mut out, EXT_SERVER_NAME)
-        let list = open(mut out, 2)
-        out.push_byte(0)
-        let one = open(mut out, 2)
-        out.push_str(name)
-        shut(mut out, one, 2)
-        shut(mut out, list, 2)
-        shut(mut out, e, 2)
-    }
-    if with12 {
-        out.push_u32_be(0x00170000)
-        // An empty renegotiation_info: this is a first handshake (RFC 5746 3.4).
-        out.push_bytes([0xff, 0x01, 0, 1, 0])
-        out.push_bytes([0, 11, 0, 2, 1, 0])
-        let e = open_ext(mut out, EXT_TICKET)
-        if c.offer is .Some(t) && !t.v13 { out.push_bytes(t.ticket.view_of()) }
-        shut(mut out, e, 2)
-    }
-    let groups = open_ext(mut out, EXT_GROUPS)
-    out.push_u16_be((2 * GROUPS.len).to_u16())
-    for g in GROUPS { out.push_u16_be(g) }
-    shut(mut out, groups, 2)
-    let sigs = open_ext(mut out, EXT_SIGNATURES)
-    out.push_u16_be((2 * SIGNATURES.len).to_u16())
-    for s in SIGNATURES { out.push_u16_be(s) }
-    shut(mut out, sigs, 2)
-    if c.offered.len() > 0 {
-        let e = open_ext(mut out, EXT_ALPN)
-        let list = open(mut out, 2)
-        for p in c.offered {
-            out.push_byte(p.len().to_u8())
-            out.push_str(p)
+    out.push_u16_be(grease(odd[2]))
+    out.push_u16_be(0)
+    let order = hello_order(c.seed)
+    for ty in order {
+        let wanted = match ty {
+            0 => c.name is .Dns { .. }
+            11 | 23 | 35 | 0xff01 => with12
+            16 => c.offered.len() > 0
+            17613 => with13 && offers_h2(c)
+            27 | 43 | 45 | 51 | 0xfe0d => with13
+            44 => with13 && cookie.len > 0
+            _ => true
         }
-        shut(mut out, list, 2)
+        if !wanted { continue }
+        let e = open_ext(mut out, ty)
+        hello_ext(c, ty, odd, cookie, mut out)
         shut(mut out, e, 2)
     }
+    out.push_u16_be(grease(odd[3]))
+    out.push_bytes([0, 1, 0])
     let binder: u64 = 0
-    if with13 {
-        let e = open_ext(mut out, EXT_KEY_SHARE)
+    // pre_shared_key comes last (RFC 8446 4.2.11).
+    if with13 && c.offer is .Some(t) && t.v13 {
+        let n = SUITES[t.suite].hash.len()
+        let e = open_ext(mut out, EXT_PRE_SHARED_KEY)
         let list = open(mut out, 2)
-        out.push_u16_be(c.group)
         let one = open(mut out, 2)
-        push_share(c.seed, c.group, mut out)
+        out.push_bytes(t.ticket.view_of())
         shut(mut out, one, 2)
+        let age = ((c.now - t.issued).to_u64().wrapping_mul(1000)).to_u32()
+        out.push_u32_be(age.wrapping_add(t.age_add))
         shut(mut out, list, 2)
+        out.push_u16_be((n + 1).to_u16())
+        out.push_byte(n.to_u8())
+        for _ in 0..n { out.push_byte(0) }
         shut(mut out, e, 2)
-        // psk_dhe_ke alone: a resumed connection still gets fresh keys.
-        out.push_bytes([0, 45, 0, 2, 1, 1])
-        if with12 { out.push_bytes([0, 43, 0, 5, 4, 3, 4, 3, 3]) } else { out.push_bytes([0, 43, 0, 3, 2, 3, 4]) }
-        if cookie.len > 0 {
-            let e = open_ext(mut out, EXT_COOKIE)
-            let one = open(mut out, 2)
-            out.push_bytes(cookie)
-            shut(mut out, one, 2)
-            shut(mut out, e, 2)
-        }
-        // pre_shared_key comes last (RFC 8446 4.2.11).
-        if c.offer is .Some(t) && t.v13 {
-            let n = SUITES[t.suite].hash.len()
-            let e = open_ext(mut out, EXT_PRE_SHARED_KEY)
-            let list = open(mut out, 2)
-            let one = open(mut out, 2)
-            out.push_bytes(t.ticket.view_of())
-            shut(mut out, one, 2)
-            let age = ((c.now - t.issued).to_u64().wrapping_mul(1000)).to_u32()
-            out.push_u32_be(age.wrapping_add(t.age_add))
-            shut(mut out, list, 2)
-            out.push_u16_be((n + 1).to_u16())
-            out.push_byte(n.to_u8())
-            for _ in 0..n { out.push_byte(0) }
-            shut(mut out, e, 2)
-            binder = n
-        }
+        binder = n
     }
     shut(mut out, exts, 2)
     shut(mut out, body, 3)
@@ -196,6 +221,98 @@ priv fn write_hello(mut c: Conn, cookie: [u8], mut wire: std.bytes.Bytes) {
     }
     push_plain(REC_HANDSHAKE, if c.retried { 0x0303 } else { 0x0301 }, out.view_of(), mut wire)
     c.raw.push_bytes(out.view_of())
+}
+
+priv fn offers_h2(c: Conn) -> bool {
+    for p in c.offered { if p == "h2" { return true } }
+    false
+}
+
+/// The body of one extension. `odd` holds the random bytes behind the unassigned values.
+priv fn hello_ext(c: Conn, ty: u16, odd: [u8; 32], cookie: [u8], mut out: std.bytes.Bytes) {
+    match ty {
+        0 => {
+            if c.name is .Dns { name } {
+                let list = open(mut out, 2)
+                out.push_byte(0)
+                let one = open(mut out, 2)
+                out.push_str(name)
+                shut(mut out, one, 2)
+                shut(mut out, list, 2)
+            }
+        }
+        // OCSP, any responder, no extensions (RFC 6066 8). The answer isn't used.
+        5 => out.push_bytes([1, 0, 0, 0, 0])
+        10 => {
+            let list = open(mut out, 2)
+            out.push_u16_be(grease(odd[1]))
+            for g in GROUPS { if g != G_HYBRID || !(c.versions is .Only12) { out.push_u16_be(g) } }
+            shut(mut out, list, 2)
+        }
+        11 => out.push_bytes([1, 0])
+        13 => {
+            let list = open(mut out, 2)
+            out.push_u16_be(grease(odd[5]))
+            for s in SIGNATURES { out.push_u16_be(s) }
+            shut(mut out, list, 2)
+        }
+        16 => {
+            let list = open(mut out, 2)
+            for p in c.offered {
+                out.push_byte(p.len().to_u8())
+                out.push_str(p)
+            }
+            shut(mut out, list, 2)
+        }
+        // Brotli alone (RFC 8879).
+        27 => out.push_bytes([2, 0, 2])
+        35 => { if c.offer is .Some(t) && !t.v13 { out.push_bytes(t.ticket.view_of()) } }
+        43 => {
+            let list = open(mut out, 1)
+            out.push_u16_be(grease(odd[4]))
+            out.push_u16_be(0x0304)
+            if !(c.versions is .Only13) { out.push_u16_be(0x0303) }
+            shut(mut out, list, 1)
+        }
+        44 => {
+            let one = open(mut out, 2)
+            out.push_bytes(cookie)
+            shut(mut out, one, 2)
+        }
+        // psk_dhe_ke alone: a resumed connection still gets fresh keys.
+        45 => out.push_bytes([1, 1])
+        51 => {
+            let list = open(mut out, 2)
+            if c.group == 0 {
+                out.push_u16_be(grease(odd[1]))
+                out.push_bytes([0, 1, 0])
+                hello_share(c, G_HYBRID, mut out)
+                hello_share(c, G_X25519, mut out)
+            } else { hello_share(c, c.group, mut out) }
+            shut(mut out, list, 2)
+        }
+        17613 => out.push_bytes([0, 3, 2, 'h', '2'])
+        0xfe0d => {
+            // An encrypted hello that isn't one (draft-ietf-tls-esni 6.2): what a server without
+            // keys for it can't tell from a real one.
+            out.push_bytes([0, 0, 1, 0, 1, odd[6], 0, 32])
+            out.push_bytes(std.crypto.x25519_public(expand(c.seed, "ech key")))
+            let noise: [u8; 240] = [0; 240]
+            tls.hkdf_expand(.Sha256, c.seed, "ech payload", mut noise)
+            let n = 144 + 32 * (odd[7] & 3).to_u64()
+            out.push_u16_be(n.to_u16())
+            out.push_bytes(noise[0..n])
+        }
+        0xff01 => out.push_byte(0)
+        _ => ()
+    }
+}
+
+priv fn hello_share(c: Conn, group: u16, mut out: std.bytes.Bytes) {
+    out.push_u16_be(group)
+    let one = open(mut out, 2)
+    push_share(c.seed, group, mut out)
+    shut(mut out, one, 2)
 }
 
 /// Proof that we hold the ticket's key, over the hello up to the binders (RFC 8446 4.2.11.2).
@@ -243,6 +360,7 @@ priv struct HelloExts {
     priv alpn: Option<Reader> = .None
     priv extended: bool = false
     priv ticket: bool = false
+    priv status: bool = false
     /// An extension only TLS 1.2 answers here was seen.
     priv old: bool = false
     priv sni: bool = false
@@ -285,6 +403,16 @@ priv fn read_hello_exts(msg: [u8], exts: Reader) -> HelloExts fails { Error } {
             }
             16 => {
                 out.alpn = .Some(b)
+                out.old = true
+            }
+            5 => {
+                done(b)?
+                out.status = true
+                out.old = true
+            }
+            18 => {
+                let _ = get_vec(mut b, msg, 2)?
+                done(b)?
                 out.old = true
             }
             0xff01 => {
@@ -366,6 +494,7 @@ priv fn on_hello(mut c: Conn, msg: [u8], last: bool, mut wire: std.bytes.Bytes) 
     for i in 0u64..32u64 { c.server_random[i] = msg[random + i] }
     c.extended = x.extended
     c.wants_ticket = x.ticket
+    c.wants_status = x.status
     if x.alpn is .Some(b) { read_alpn(mut c, msg, b)? }
     c.transcript = transcript_new(SUITES[suite].hash)
     absorb(mut c.transcript, c.raw.view_of())

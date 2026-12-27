@@ -46,8 +46,8 @@ CASES = {
     'sha1 signatures, 1.2': ('rsa2048', [*V12, '-sigalgs', 'RSA+SHA1', '-cipher', 'ALL'+L0]), 'sha512 signatures': ('rsa2048', ['-sigalgs', 'rsa_pss_rsae_sha512:RSA+SHA512']), 'pkcs1 signatures, 1.2': ('rsa2048', [*V12, '-sigalgs', 'RSA+SHA256']),
     'chain of ten': ('p256', ['-cert_chain', 'chain.pem']), 'long page': ('p256', ['-WWW']), 'long page, 1.2': ('p256', [*V12, '-WWW']), 'compressed certificate off': ('p256', ['-no_tx_cert_comp']), 'middlebox off': ('p256', ['-no_middlebox']),
 }
-# What we leave out on purpose (README.md): no CBC, no RSA keys under 2048 bits.
-KEPT = {'key rsa1024, 1.2', '1.2 ECDHE-RSA-AES128-SHA', '1.2 ECDHE-RSA-AES256-SHA', '1.2 AES128-SHA', '1.2 AES256-SHA'}
+# What we leave out on purpose (pkg/tls12/README.md): RSA keys under 2048 bits.
+KEPT = {'key rsa1024, 1.2'}
 
 
 def free():

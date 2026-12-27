@@ -61,23 +61,20 @@ priv fn block(mut x: [u8; 16], rk: [u8; 240], rounds: u64, inverse: bool) {
 }
 priv fn key_size(n: u64) -> bool { n == 16 || n == 24 || n == 32 }
 
-pub fn cbc(key: [u8], iv: [u8], data: [u8], encrypt: bool) -> Vec<u8> fails { OperationError } {
-    if !key_size(key.len()) || iv.len() != 16 || data.len() > 67108864 { fail OperationError {} }
-    if !encrypt && (data.len() == 0 || data.len() % 16 != 0) { fail OperationError {} }
+/// CBC over whole blocks, with no padding added or looked at. TLS 1.2 has padding of its own.
+pub fn cbc_raw(key: [u8], iv: [u8], data: [u8], encrypt: bool) -> Vec<u8> fails { OperationError } {
+    if !key_size(key.len()) || iv.len() != 16 || data.len() % 16 != 0 || data.len() > 67108880 { fail OperationError {} }
     let keys: [u8; 240] = [0; 240]
     defer std.mem.volatile_zero(mut keys)
     let rounds = aes_expand_rk(key, mut keys)
     let chain: [u8; 16] = [0; 16]
     for i in 0u64..16 { chain[i] = iv[i] }
-    let pad = 16 - data.len() % 16
-    let size = if encrypt { data.len()+pad } else { data.len() }
-    let out: Vec<u8> = Vec.with_capacity(size)
+    let out: Vec<u8> = Vec.with_capacity(data.len())
     let x: [u8; 16] = [0; 16]
     defer std.mem.volatile_zero(mut x)
-    for b in 0..size/16 {
+    for b in 0..data.len()/16 {
         for j in 0u64..16 {
-            let i = b*16 + j
-            x[j] = if i < data.len() { data[i] } else { pad.to_u8() }
+            x[j] = data[b*16+j]
             if encrypt { x[j] ^= chain[j] }
         }
         block(mut x, keys, rounds, !encrypt)
@@ -87,16 +84,31 @@ pub fn cbc(key: [u8], iv: [u8], data: [u8], encrypt: bool) -> Vec<u8> fails { Op
             out.push(x[j])
         }
     }
-    if !encrypt {
-        let n = x[15].to_u32()
-        let bad = (n.wrapping_sub(1) | 16u32.wrapping_sub(n)) >> 31
-        for j in 0u32..16 {
-            let mask = 0u32.wrapping_sub(j.wrapping_sub(n) >> 31)
-            bad |= (x[15-j].to_u32() ^ n) & mask
-        }
-        if bad != 0 { std.crypto.Wipe.wipe_in_place(mut out); fail OperationError {} }
-        out.truncate(size - n.to_u64())
+    out
+}
+
+pub fn cbc(key: [u8], iv: [u8], data: [u8], encrypt: bool) -> Vec<u8> fails { OperationError } {
+    if !key_size(key.len()) || iv.len() != 16 || data.len() > 67108864 { fail OperationError {} }
+    if !encrypt && (data.len() == 0 || data.len() % 16 != 0) { fail OperationError {} }
+    if encrypt {
+        let pad = 16 - data.len() % 16
+        let padded: Vec<u8> = Vec.with_capacity(data.len() + pad)
+        defer std.crypto.Wipe.wipe_in_place(mut padded)
+        padded.push_bytes(data)
+        for _ in 0..pad { padded.push(pad.to_u8()) }
+        return cbc_raw(key, iv, padded.view_of(), true)?
     }
+    let out = cbc_raw(key, iv, data, false)?
+    let size = out.len()
+    let last = size - 1
+    let n = out[last].to_u32()
+    let bad = (n.wrapping_sub(1) | 16u32.wrapping_sub(n)) >> 31
+    for j in 0u32..16 {
+        let mask = 0u32.wrapping_sub(j.wrapping_sub(n) >> 31)
+        bad |= (out[last - j.to_u64()].to_u32() ^ n) & mask
+    }
+    if bad != 0 { std.crypto.Wipe.wipe_in_place(mut out); fail OperationError {} }
+    out.truncate(size - n.to_u64())
     out
 }
 

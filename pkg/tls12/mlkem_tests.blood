@@ -1,0 +1,115 @@
+/// ML-KEM-768 against OpenSSL 3.6: the key of a fixed seed, and what OpenSSL sealed to it.
+namespace tls12
+
+priv fn kem_seed(from: u64) -> [u8; 32] {
+    let out: [u8; 32] = [0; 32]
+    for i in 0u64..32u64 { out[i] = (((i + from) * 7 + 1) & 255).to_u8() }
+    out
+}
+
+priv fn kem_hex(b: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(b.len * 2)
+    for i in 0u64..b.len {
+        out.push_byte("0123456789abcdef".byte((b[i] >> 4).to_u64()))
+        out.push_byte("0123456789abcdef".byte((b[i] & 15).to_u64()))
+    }
+    std.text.from_utf8_slice(out.view_of()) ?? ""
+}
+
+/// `openssl pkeyutl -encap` to the key of `kem_seed(0)`, `kem_seed(32)`.
+priv const KEM_ANSWER: [str; 23] = [
+    "e469d5eef4ea56ed781f216d1d354eeceac8b7eecc34eacff04f0759a3410e38a33e78d162cc79be8c7d2c3318960bf9",
+    "d0afda25d38b54e036e84584f23094f75c3a051ddbbc37ab77673d25966d85581fd2e6b98f164b99f70452b4722faf43",
+    "c166c1f8c7d766889a37184053e3dd968df43cddde9acfa13e4095969ce5fbdf2a16a721aea66a64d6d5b27ab61b7973",
+    "7eb7d68cca537908c7926acb5338f7d74999b1316ad79613e15102aa82cbbd0cf8d3ea507c82720693f1de396d51f2cc",
+    "5ed853bab4f5821f99841ee3a580a60d026b5ccebcc74005b2fac4e6f5e2dabd6fa199fee4cf71aa36374d2215579f85",
+    "c2f45fcc8fdfb24028cbdf323483ca1f47eb0fadf5f2e7acb611917f72b9e5247e30c19976e3758bedfd0a6dc70e1ce3",
+    "f8893d33a162f0e76bb7964968ae873e8b48edc0958ab342d3bfb7dda471c279981e4669fc8b02a8ba1e8322464f313f",
+    "d156b0aa190a77e35be7ac10f4d5f87a444bbecfd5faf74f5481097a12bbf9f1bf374c05f17d2943460152caa6e82e35",
+    "eed26e7aad1ab21942d5d5ea11540ecea2eecc2a43304ebb9c91418addd31386d56837ea46d82dfbe05f3b6db63314e9",
+    "5f16cb557d7eba5bb1705bd6d16b0954bb1c5f30a44ffc247212e38fe5cf4358e29db62e9751a7fef56965eb9bc4b3cc",
+    "96474b81c073cf82091e33d3f50493edf6019c60605b3c9435760a4141d0eafce1ae4c5ce4549080839f60d6dff59915",
+    "dcafbde5133228f2a21938e930aeecece09ab201bef38704920ca32099f3ec3f0e4f0cdc40cca22b112a2a1159d69f33",
+    "0b12369b0c831383c525701f1cfb7919709a91a8fe23ff5f99db049b48e4ec6fa7eeb920ee0643edba4e64470374ed03",
+    "bae041695e3651d21df6ded1e694530cc45539cb59551c7bf1f7a0aa12dac69d6e6056b6a8c8653cb6050b5b76ff130c",
+    "fe7e6e6b75f509724da21cf5ec2fd82afa01e34733cd5fb1ac608933ddec259b0095db5be46849baaf5aba86d71b3325",
+    "422bcd781f67d690c8b95e151e3adf9e944f3b8dd4576e4136c9b98f96795dd7e14cc9234b3a7d2d34fb5fc3cac20680",
+    "b9459b40bc4fc5a6cfaa5c3d5063bf47ea901fb5a669263a44991345d5a3f73df2844e4b38e3f22402898e729a78dc2f",
+    "cbd05321389a44a06ff7c490fed23a3be09d075eb601c8cdf45ce69b1630f329de1350186c38f020dc7ba90ac328151f",
+    "21b8cf540eec78dcdd8be56c2c0cf042488d74298891639d3525a22946a4f2372f2d72c1bc1788e59983237b16cf628b",
+    "3bc513555ca33fb63767801e98d9b4435f006ee7d433b1c4841d9e5974261122317000a5991a4132dee6d507fd5d8d13",
+    "2ea3c5e44e957685a6d4deb51d8ab2a5a03cf5599bcf4af390ed3e267b9fb186785475b6ab2f6bd15a9eaa871e821b75",
+    "2742cce947437983ecf4df49215d03bb13f288b1919c264cf2df87122a5180acb07a8f78b31a2ed4e12ca6fdebe28caf",
+    "98f6a3319d64178c159497c78a541232a0b84e74ff8ca7721939a4a54bd9f12b"
+]
+
+priv fn kem_answer() -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(1088)
+    for i in 0u64..KEM_ANSWER.len {
+        for b in std.enc.hex_decode_vec(KEM_ANSWER[i]) ?? [] { out.push_byte(b) }
+    }
+    out
+}
+
+test "ML-KEM-768 makes the public key OpenSSL makes" {
+    let k = kem_key(kem_seed(0))
+    assert k.public.len() == 1184
+    assert kem_hex(std.crypto.sha256(k.public.view_of())) == "7e15f7c17db9bc5ad298e8e9d4c4b6829a3f76c1dd0b4c00032fdefb00a66226"
+}
+
+test "ML-KEM-768 opens what OpenSSL sealed" {
+    let sealed = kem_answer()
+    assert sealed.len() == 1088
+    let out: [u8; 32] = [0; 32]
+    kem_open(kem_seed(0), kem_seed(32), sealed.view_of(), mut out)
+    assert kem_hex(out) == "22b1c2129656fce89d35405df72570bc59acef9f074dd80eca8c66c59c57754a"
+}
+
+test "a changed ML-KEM answer opens to the secret OpenSSL gives for it" {
+    let sealed = kem_answer()
+    sealed.set(500, sealed.view_of()[500] ^ 1)
+    let out: [u8; 32] = [0; 32]
+    kem_open(kem_seed(0), kem_seed(32), sealed.view_of(), mut out)
+    assert kem_hex(out) == "d96a1d0914c1bb55f5c420fe716626abfed517f6eb633355e10aafa287c990b1"
+}
+
+test "ML-KEM rounding is exact for every coefficient" {
+    let widths: [u64; 3] = [1, 4, 10]
+    for w in 0u64..3u64 {
+        let bits = widths[w]
+        for base in 0u64..14u64 {
+            let p = poly()
+            for i in 0u64..256u64 { p.c[i] = ((base * 256 + i) % 3329).to_u16() }
+            squeeze_to(mut p, bits)
+            for i in 0u64..256u64 {
+                let x = (base * 256 + i) % 3329
+                assert p.c[i].to_u64() == (((x << bits) * 2 + 3329) / 6658) & ((1u64 << bits) - 1)
+            }
+        }
+    }
+}
+
+test "what is sealed to any key opens to the same secret" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let d: [u8; 32] = [0; 32]
+    let z: [u8; 32] = [0; 32]
+    let m: [u8; 32] = [0; 32]
+    for i in 0u64..32u64 {
+        d[i] = (rng.next() & 255).to_u8()
+        z[i] = (rng.next() & 255).to_u8()
+        m[i] = (rng.next() & 255).to_u8()
+    }
+    let k = kem_key(d)
+    let input = std.bytes.Bytes.with_capacity(64)
+    input.push_bytes(m)
+    let hash: [u8; 32] = [0; 32]
+    std.crypto.sha3_256_into(k.public.view_of(), mut hash)
+    input.push_bytes(hash)
+    let g: [u8; 64] = [0; 64]
+    std.crypto.sha3_512_into(input.view_of(), mut g)
+    let sealed = std.bytes.Bytes.with_capacity(1088)
+    kem_encrypt(k.public.view_of(), m, g[32..64], mut sealed)
+    let out: [u8; 32] = [0; 32]
+    kem_open(d, z, sealed.view_of(), mut out)
+    assert kem_hex(out) == kem_hex(g[0..32])
+}

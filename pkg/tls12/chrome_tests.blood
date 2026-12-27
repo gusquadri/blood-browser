@@ -1,0 +1,176 @@
+/// What makes the hello Chrome's, and what a server may answer to it.
+namespace tls12
+
+priv fn even(v: u16) -> u16 { if v & 0x0f0f == 0x0a0a && v >> 8 == v & 0xff { 0x0a0a } else { v } }
+
+/// The parts of a ClientHello record that don't depend on chance: suites, extension types in the
+/// order they came, with every unassigned value as 0x0a0a.
+priv fn read_client_hello(wire: [u8]) -> (Vec<u16>, Vec<u16>) fails { Error } {
+    let r = Reader_over(wire, HEADER + 4 + 2 + 32)
+    let _ = get_vec(mut r, wire, 1)?
+    let list = get_vec(mut r, wire, 2)?
+    let suites: Vec<u16> = []
+    while left(list) > 0 { suites.push(even(get16(mut list, wire)?)) }
+    let _ = get_vec(mut r, wire, 1)?
+    let exts = get_vec(mut r, wire, 2)?
+    let types: Vec<u16> = []
+    while left(exts) > 0 {
+        types.push(even(get16(mut exts, wire)?))
+        let _ = get_vec(mut exts, wire, 2)?
+    }
+    (suites, types)
+}
+
+priv fn hello_of(n: u8, alpn: Vec<str>) -> (Vec<u16>, Vec<u16>) fails { Error } {
+    let cl = test_client(Options {})
+    let wire = std.bytes.Bytes.new()
+    let _ = Conn.new(mut cl, T_HOST, alpn, [n; 32], T_NOW, mut wire)
+    read_client_hello(wire.view_of())?
+}
+
+test "the hello has Chrome's suites and extensions, in a new order each time" {
+    let orders: Vec<Vec<u16>> = []
+    for n in 1u8..=8u8 {
+        let (suites, types) = hello_of(n, ["h2", "http/1.1"])?
+        assert suites == [0x0a0a, 0x1301, 0x1302, 0x1303, 0xc02b, 0xc02f, 0xc02c, 0xc030, 0xcca9, 0xcca8, 0xc013, 0xc014, 0x009c, 0x009d, 0x002f, 0x0035]
+        assert types[0] == 0x0a0a && types[types.len() - 1] == 0x0a0a
+        for o in orders { assert o != types }
+        orders.push(types.clone())
+        types.sort()
+        assert types == [0, 5, 10, 11, 13, 16, 18, 23, 27, 35, 43, 45, 51, 0x0a0a, 0x0a0a, 17613, 0xfe0d, 0xff01]
+    }
+    // Settings for HTTP/2 only go where HTTP/2 does.
+    let (_, types) = hello_of(1, ["http/1.1"])?
+    assert !types.contains(17613) && types.contains(16)
+}
+
+/// CompressedCertificate around `data` from byte `cut` on, which claims to be `size` bytes long: one
+/// Brotli block that isn't compressed, then the empty last one (RFC 7932 9.2).
+priv fn packed(data: [u8], algorithm: u8, size: u64, cut: u64) -> Vec<u8> {
+    let head = ((data.len - 1) << 4) | (1 << 20)
+    let m = std.bytes.Bytes.new()
+    m.push_byte(HS_COMPRESSED_CERTIFICATE)
+    let body = open(mut m, 3)
+    m.push_bytes([0, algorithm, 0, (size >> 8).to_u8(), (size & 0xff).to_u8()])
+    let inner = open(mut m, 3)
+    m.push_bytes([(head & 0xff).to_u8(), ((head >> 8) & 0xff).to_u8(), (head >> 16).to_u8()])
+    m.push_bytes(data[cut..data.len])
+    m.push_byte(3)
+    shut(mut m, inner, 3)
+    shut(mut m, body, 3)
+    std.slice.to_vec(m.view_of())
+}
+
+test "a compressed certificate is unpacked, and a bad one is refused" {
+    let cl = test_client(Options { insecure: true })
+    let wire = std.bytes.Bytes.new()
+    // Certificate in TLS 1.3's form: no context, then the test root with a status and timestamps.
+    let der = unhex(REC_ROOT)
+    let whole = std.bytes.Bytes.new()
+    whole.push_byte(0)
+    let list = open(mut whole, 3)
+    let one = open(mut whole, 3)
+    whole.push_bytes(der)
+    shut(mut whole, one, 3)
+    let exts = open(mut whole, 2)
+    whole.push_bytes([0, 5, 0, 5, 1, 0, 0, 1, 9, 0, 18, 0, 3, 0, 1, 7])
+    shut(mut whole, exts, 2)
+    shut(mut whole, list, 3)
+    let n = whole.len()
+    let c = test_conn(mut cl, 1, mut wire)
+    c.v13 = true
+    c.step = .Cert13
+    on_compressed(mut c, cl, packed(whole.view_of(), 2, n, 0))?
+    assert c.step is .Verify13
+    for (algorithm, size, cut) in [(1u8, n, 0u64), (2u8, n - 1, 0u64), (2u8, n + 1, 0u64), (2u8, n, 1u64)] {
+        let d = test_conn(mut cl, 1, mut wire)
+        d.v13 = true
+        d.step = .Cert13
+        assert (try on_compressed(mut d, cl, packed(whole.view_of(), algorithm, size, cut))).is_err()
+    }
+}
+
+test "certificate extensions are read and unknown ones refused" {
+    let ok: [u8] = [0, 5, 0, 5, 1, 0, 0, 1, 9, 0, 18, 0, 3, 0, 1, 7]
+    assert (try check_certificate_exts(ok, Reader { at: 0, end: ok.len })).is_ok()
+    let bad: Vec<Vec<u8>> = [
+        [0, 5, 0, 5, 2, 0, 0, 1, 9], [0, 5, 0, 4, 1, 0, 0, 1], [0, 18, 0, 0, 0, 18, 0, 0], [0, 18, 0, 3, 0, 1, 7, 0, 18, 0, 3, 0, 1, 7], [0, 10, 0, 0], [0, 5],
+    ]
+    for b in bad { assert (try check_certificate_exts(b, Reader { at: 0, end: b.len() })).is_err() }
+}
+
+/// A TLS 1.2 connection whose records are AES-CBC with HMAC-SHA1, both ways alike.
+priv fn cbc_rig(alg: tls.AeadAlg) -> Rig {
+    let r = rig(false)
+    let secret = r.secret
+    let key = secret[0..alg.key_len()]
+    half_set_cbc(mut r.c.read, alg, key, secret[0..20], [1u8; 32])
+    half_set_cbc(mut r.c.write, alg, key, secret[0..20], [2u8; 32])
+    half_set_cbc(mut r.server, alg, key, secret[0..20], [3u8; 32])
+    r
+}
+
+test "CBC records of every length go both ways" {
+    for alg in [tls.AeadAlg.Aes128Gcm, tls.AeadAlg.Aes256Gcm] {
+        let r = cbc_rig(alg)
+        let reader = half_off()
+        half_set_cbc(mut reader, alg, r.secret[0..alg.key_len()], r.secret[0..20], [0u8; 32])
+        let last: Vec<u8> = []
+        for n in [0u64, 1, 11, 12, 13, 27, 28, 255, 256, 16383, 16384] {
+            let data: Vec<u8> = Vec.filled(n, 0x5au8)
+            r.plain.clear()
+            assert serve(mut r, REC_DATA, data) is .Open && r.plain.view_of().eq(data)
+            if n == 0 { continue }
+            assert r.c.send(data, mut r.wire)
+            // No two records start alike.
+            let iv = std.slice.to_vec(r.wire.view_range(5, 21))
+            assert iv != last
+            last = iv
+            let (kind, body) = sent(mut r, mut reader)
+            assert kind == REC_DATA && body == data
+        }
+    }
+}
+
+test "a CBC record with any byte changed is refused" {
+    let clean = std.bytes.Bytes.new()
+    let first = cbc_rig(.Aes128Gcm)
+    half_seal(mut first.server, REC_DATA, "some words that fill a few blocks of sixteen", mut clean)
+    for at in 5..clean.len() {
+        let r = cbc_rig(.Aes128Gcm)
+        let rec = clean.clone()
+        rec.set(at, rec.byte(at) ^ 0x40)
+        assert r.c.receive(mut r.cl, rec.view_of(), mut r.plain, mut r.wire) is .Failed
+        assert r.plain.is_empty() && r.c.error().message.contains("integrity")
+    }
+}
+
+/// What a connection makes of a record with chosen padding: no content, its MAC, then `tail`.
+priv fn padded(tail: Vec<u8>) -> State fails { webcrypto.OperationError } {
+    let r = cbc_rig(.Aes128Gcm)
+    let mac: [u8; 20] = [0; 20]
+    mac_sha1(r.server.mac, aad12(0, REC_DATA, 0), "", "", mut mac)
+    let body = std.bytes.Bytes.new()
+    body.push_bytes(mac)
+    body.push_bytes(tail)
+    let iv: [u8; 16] = [9; 16]
+    let sealed = webcrypto.cbc_raw(r.secret[0..16], iv, body.view_of(), true)?
+    let rec = std.bytes.Bytes.new()
+    rec.push_bytes([REC_DATA, 3, 3])
+    rec.push_u16_be((16 + sealed.len()).to_u16())
+    rec.push_bytes(iv)
+    rec.push_bytes(sealed.view_of())
+    r.c.receive(mut r.cl, rec.view_of(), mut r.plain, mut r.wire)
+}
+
+test "CBC padding may be long but must be whole" {
+    assert padded(Vec.filled(12u64, 11u8))? is .Open
+    assert padded(Vec.filled(252u64, 251u8))? is .Open
+    // One byte of it wrong, one that claims more than there is, and none.
+    let torn: Vec<u8> = Vec.filled(252u64, 251u8)
+    torn[0] = 250
+    assert padded(torn)? is .Failed
+    assert padded(Vec.filled(12u64, 12u8))? is .Failed
+    assert padded(Vec.filled(12u64, 255u8))? is .Failed
+    assert padded(Vec.filled(12u64, 0u8))? is .Failed
+}
